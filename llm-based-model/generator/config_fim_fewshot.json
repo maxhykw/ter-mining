@@ -1,0 +1,26 @@
+{
+  "num_transactions": 1000,
+  "num_items": 200,
+  "avg_length": 8,
+  "density": 0.04,
+  "ground_truth": [
+    {"itemset": [3, 17, 42], "target_support": 0.25},
+    {"itemset": [5, 99], "target_support": 0.10}
+  ],
+  "noise_ratio": 0.15,
+  "output_format": "spmf",
+  "prompt_config": {
+    "examples": [
+      "3 17 42",
+      "8",
+      "1 5 12 67 99 134 156",
+      "3 7 17 42 55 88 120 145 189",
+      "22 45",
+      "5 14 33 99",
+      "3 11 17 25 42 67 78 89 134 167",
+      "8 45 102",
+      "2 3 5 17 42 55 78 99 113 150 176 188",
+      "11 34 67 91 103 145 167 192"
+    ]
+  }
+}

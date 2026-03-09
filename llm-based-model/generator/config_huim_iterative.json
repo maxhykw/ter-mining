@@ -1,0 +1,24 @@
+{
+  "num_transactions": 1000,
+  "num_items": 200,
+  "avg_length": 8,
+  "density": 0.04,
+  "noise_ratio": 0.15,
+  "output_format": "spmf",
+  "huim": {
+    "profit_distribution": "power_law",
+    "profit_range": [1, 100],
+    "quantity_distribution": "uniform",
+    "quantity_range": [1, 5],
+    "min_utility_threshold": 500,
+    "decouple_ratio": 0.30,
+    "max_quantity": 20,
+    "ground_truth_huis": [
+      {"itemset": [3, 17], "target_utility": 620},
+      {"itemset": [99], "target_utility": 810}
+    ]
+  },
+  "prompt_config": {
+    "feedback_interval": 3
+  }
+}

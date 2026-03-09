@@ -1,0 +1,30 @@
+{
+  "num_transactions": 1000,
+  "num_items": 200,
+  "avg_length": 8,
+  "density": 0.04,
+  "noise_ratio": 0.15,
+  "output_format": "spmf",
+  "huim": {
+    "profit_distribution": "power_law",
+    "profit_range": [1, 100],
+    "quantity_distribution": "uniform",
+    "quantity_range": [1, 5],
+    "min_utility_threshold": 500,
+    "decouple_ratio": 0.30,
+    "max_quantity": 20,
+    "ground_truth_huis": [
+      {"itemset": [3, 17], "target_utility": 620},
+      {"itemset": [99], "target_utility": 810}
+    ]
+  },
+  "prompt_config": {
+    "context": "Simulate purchases in a retail electronics and accessories store with 200 products. Items 1-40 are cheap accessories (cables, screen protectors, phone cases) with profits $1-5 each. Items 41-100 are mid-range products (headphones, chargers, keyboards, mice) with profits $5-20. Items 101-160 are electronics (tablets, smart watches, portable speakers) with profits $20-50. Items 161-190 are premium electronics (laptops, high-end headphones, cameras) with profits $50-80. Items 191-200 are flagship products (gaming PCs, pro cameras, high-end monitors) with profits $80-100. Profit distribution follows power-law: few items dominate total revenue. Phone mount (item 3) and cable (item 17) are often bought together. Premium headphones (item 99) generate high utility alone due to high profit margin and bulk orders.",
+    "customer_profiles": [
+      "Accessory buyers (40%): buy 1-3 cheap items, low total utility",
+      "Regular customers (30%): buy 3-8 items mixing accessories and mid-range products",
+      "Tech enthusiasts (20%): buy 5-12 items including premium electronics, high utility",
+      "Business/bulk buyers (10%): buy large quantities of specific items, very high total utility"
+    ]
+  }
+}

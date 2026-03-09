@@ -1,0 +1,21 @@
+{
+  "num_transactions": 1000,
+  "num_items": 200,
+  "avg_length": 8,
+  "density": 0.04,
+  "ground_truth": [
+    {"itemset": [3, 17, 42], "target_support": 0.25},
+    {"itemset": [5, 99], "target_support": 0.10}
+  ],
+  "noise_ratio": 0.15,
+  "output_format": "spmf",
+  "prompt_config": {
+    "context": "Simulate purchases in a medium-sized grocery store with 200 distinct products. Items 1-40 are daily essentials (bread, milk, eggs, rice, butter) purchased very frequently by almost everyone. Items 41-100 are regular groceries (canned food, pasta, sauces, frozen meals, snacks). Items 101-160 are household and personal-care products (cleaning supplies, soap, shampoo). Items 161-190 are specialty/organic/imported products. Items 191-200 are luxury items (premium wine, artisan cheese, gourmet chocolate) purchased rarely but by specific loyal customers. Customers buying bread (item 3), cheese (item 17), and jam (item 42) often buy all three together. Discount hunters sometimes only pick up coffee (item 5) and tea (item 99).",
+    "customer_profiles": [
+      "Quick shoppers (40%): buy 1-3 items, almost always from essentials (items 1-40)",
+      "Regular shoppers (35%): buy 5-10 items from essentials and regular groceries",
+      "Stock-up shoppers (15%): buy 10-20 items across essentials, groceries, and household",
+      "Gourmet shoppers (10%): buy from all categories including specialty and luxury items"
+    ]
+  }
+}

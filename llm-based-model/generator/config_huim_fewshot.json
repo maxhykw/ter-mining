@@ -1,0 +1,33 @@
+{
+  "num_transactions": 1000,
+  "num_items": 200,
+  "avg_length": 8,
+  "density": 0.04,
+  "noise_ratio": 0.15,
+  "output_format": "spmf",
+  "huim": {
+    "profit_distribution": "power_law",
+    "profit_range": [1, 100],
+    "quantity_distribution": "uniform",
+    "quantity_range": [1, 5],
+    "min_utility_threshold": 500,
+    "decouple_ratio": 0.30,
+    "max_quantity": 20,
+    "ground_truth_huis": [
+      {"itemset": [3, 17], "target_utility": 620},
+      {"itemset": [99], "target_utility": 810}
+    ]
+  },
+  "prompt_config": {
+    "examples": [
+      "3 17 42:280:40 80 160",
+      "22:15:15",
+      "5 99:195:75 120",
+      "1 5 12 67 99 134 156:410:10 75 60 35 120 45 65",
+      "3 7 17 42 55 88 120:490:40 35 80 160 25 45 105",
+      "8 45 102:85:30 20 35",
+      "3 11 17 25 42 67 78 89 134 167:650:40 15 80 30 160 35 55 45 90 100",
+      "2 3 5 17 42 55 78 99 113 150 176 188:820:20 40 75 80 160 25 55 120 30 65 45 105"
+    ]
+  }
+}
