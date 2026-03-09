@@ -1,0 +1,66 @@
+{
+  "parameters": {
+    "num_transactions": 1000,
+    "num_items": 200,
+    "avg_length": 8,
+    "density": 0.04,
+    "power_law_alpha": 2.0,
+    "noise_ratio": 0.15,
+    "length_distribution": "negative_binomial",
+    "ground-truth": [
+      {
+        "itemset": [
+          3,
+          17,
+          42
+        ],
+        "target_support": 0.25
+      },
+      {
+        "itemset": [
+          5,
+          99
+        ],
+        "target_support": 0.1
+      },
+      {
+        "itemset": [
+          7,
+          21,
+          35,
+          49
+        ],
+        "target_support": 0.05
+      }
+    ]
+  },
+  "pattern_stats": {
+    "(3, 17, 42)": {
+      "target_support": 0.25,
+      "measured_support": 0.212,
+      "count": 212,
+      "error": 0.038000000000000006
+    },
+    "(5, 99)": {
+      "target_support": 0.1,
+      "measured_support": 0.089,
+      "count": 89,
+      "error": 0.01100000000000001
+    },
+    "(7, 21, 35, 49)": {
+      "target_support": 0.05,
+      "measured_support": 0.047,
+      "count": 47,
+      "error": 0.0030000000000000027
+    }
+  },
+  "dataset_stats": {
+    "num_transactions": 1000,
+    "num_items_actual": 198,
+    "avg_length": 8.052,
+    "std_length": 5.295403289646597,
+    "density": 0.04026,
+    "total_items": 8052,
+    "skewness": 1.2260047994256908
+  }
+}
