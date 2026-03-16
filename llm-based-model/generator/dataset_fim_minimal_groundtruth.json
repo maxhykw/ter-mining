@@ -29,10 +29,10 @@
   "measured": {
     "D": 1000,
     "I_used": 200,
-    "avg_length": 3.483,
-    "density": 0.017415,
-    "skewness": 0.0077,
-    "alpha": 1.6438,
+    "avg_length": 6.15,
+    "density": 0.03075,
+    "skewness": -0.5671,
+    "alpha": 5.768,
     "pattern_supports": [
       {
         "itemset": [
@@ -41,7 +41,7 @@
           42
         ],
         "target_support": 0.25,
-        "measured_support": 0.445
+        "measured_support": 0.464
       },
       {
         "itemset": [
@@ -49,10 +49,10 @@
           99
         ],
         "target_support": 0.1,
-        "measured_support": 0.439
+        "measured_support": 0.088
       }
     ],
-    "noise_ratio": 0.117
+    "noise_ratio": 0.452
   },
-  "api_calls": 3
+  "api_calls": 8
 }

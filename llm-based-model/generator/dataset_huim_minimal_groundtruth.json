@@ -1,0 +1,69 @@
+{
+  "data_type": "huim",
+  "prompt_mode": "minimal",
+  "config": {
+    "num_transactions": 1000,
+    "num_items": 200,
+    "avg_length": 8,
+    "density": 0.04,
+    "noise_ratio": 0.15,
+    "output_format": "spmf",
+    "huim": {
+      "profit_distribution": "power_law",
+      "profit_range": [
+        1,
+        100
+      ],
+      "quantity_distribution": "uniform",
+      "quantity_range": [
+        1,
+        5
+      ],
+      "min_utility_threshold": 500,
+      "decouple_ratio": 0.3,
+      "max_quantity": 20,
+      "ground_truth_huis": [
+        {
+          "itemset": [
+            3,
+            17
+          ],
+          "target_utility": 620
+        },
+        {
+          "itemset": [
+            99
+          ],
+          "target_utility": 810
+        }
+      ]
+    }
+  },
+  "measured": {
+    "D": 1000,
+    "I_used": 200,
+    "avg_length": 5.986,
+    "density": 0.02993,
+    "skewness": 10.4519,
+    "alpha": 1.7645,
+    "pattern_supports": [
+      {
+        "itemset": [
+          3,
+          17
+        ],
+        "measured_support": 0.672
+      },
+      {
+        "itemset": [
+          99
+        ],
+        "measured_support": 0.614
+      }
+    ],
+    "noise_ratio": 0.279,
+    "avg_tu": 84.05,
+    "total_utility": 84054
+  },
+  "api_calls": 12
+}

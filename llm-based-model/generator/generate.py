@@ -90,6 +90,7 @@ class DeepSeekClient:
         messages: List[Dict[str, str]],
         temperature: float = 0.2,
         max_tokens: int = 6000,
+        max_retries: int = 5,
     ) -> str:
         max_tokens = max(1, min(int(max_tokens), DEEPSEEK_MAX_TOKENS))
         url = f"{self.base_url}/chat/completions"
@@ -104,10 +105,39 @@ class DeepSeekClient:
             "temperature": float(temperature),
             "max_tokens": max_tokens,
         }
-        r = requests.post(url, headers=headers, json=payload, timeout=self.timeout_s)
-        if r.status_code != 200:
-            raise RuntimeError(f"DeepSeek API error {r.status_code}: {r.text[:500]}")
-        return r.json()["choices"][0]["message"]["content"] or ""
+        last_err: Optional[Exception] = None
+        for attempt in range(1, max_retries + 1):
+            try:
+                r = requests.post(
+                    url, headers=headers, json=payload,
+                    timeout=(30, self.timeout_s),
+                )
+                if r.status_code == 200:
+                    return r.json()["choices"][0]["message"]["content"] or ""
+                if r.status_code in (429, 500, 502, 503, 504):
+                    last_err = RuntimeError(
+                        f"API {r.status_code}: {r.text[:300]}"
+                    )
+                else:
+                    raise RuntimeError(
+                        f"DeepSeek API error {r.status_code}: {r.text[:500]}"
+                    )
+            except (
+                requests.exceptions.ConnectionError,
+                requests.exceptions.Timeout,
+                requests.exceptions.ChunkedEncodingError,
+                ConnectionResetError,
+                OSError,
+            ) as e:
+                last_err = e
+            wait = min(2**attempt, 30)
+            print(
+                f"\n  [retry {attempt}/{max_retries}] {type(last_err).__name__}, wait {wait}s..."
+            )
+            time.sleep(wait)
+        raise RuntimeError(
+            f"API call failed after {max_retries} retries: {last_err}"
+        )
 
 
 # ────────────────────────────────────────────────────────────
@@ -145,7 +175,7 @@ def parse_fim_text(text: str, I: int) -> List[List[int]]:
             items = canonicalize_items([int(x) for x in ln.split()], I)
         except ValueError:
             continue
-        if items:
+        if items and len(items) >= 2:
             txs.append(items)
     return txs
 
@@ -360,8 +390,11 @@ def build_correction_text(
     al = stats.get("avg_len", 0)
     if al and abs(al - L_req) / max(L_req, 1) > 0.05:
         d = "LONGER" if al < L_req else "SHORTER"
+        deficit = L_req - al
         corr.append(
-            f"avg_length={al:.2f} target={L_req} -> generate {d} transactions"
+            f"URGENT — avg_length={al:.1f} but target={L_req}. "
+            f"Every line needs ~{abs(deficit):.0f} {'more' if deficit > 0 else 'fewer'} items. "
+            f"Generate MUCH {d} transactions NOW."
         )
 
     rho = stats.get("density", 0)
@@ -404,40 +437,6 @@ def build_correction_text(
 # ────────────────────────────────────────────────────────────
 # Prompt builders — FIM
 # ────────────────────────────────────────────────────────────
-def _fim_format(need: int, I: int) -> str:
-    return (
-        f"\nFORMAT (STRICT):\n"
-        f"- Exactly {need} non-empty lines.\n"
-        f"- Each line: distinct integer IDs in [1,{I}], sorted ascending, space-separated.\n"
-        f"- No commas, brackets, headers, or code fences.\n"
-    )
-
-
-def _fim_shape(L: int, I: int) -> str:
-    sc = max(1, int(math.ceil(L / 2)))
-    lt = min(I, max(2 * L, L + 6))
-    return (
-        f"\nSTATISTICAL SHAPE:\n"
-        f"- Lengths right-skewed (many short, few long), NOT constant.\n"
-        f"  * >=50% length <= {sc};  >=8% length >= {lt}\n"
-        f"- Item popularity heavy-tailed (Zipf-like).\n"
-    )
-
-
-def _fim_patterns(
-    patterns: List, counts: Optional[List], noise: Optional[int], need: int
-) -> str:
-    if not patterns:
-        return ""
-    t = "\nPLANTED PATTERNS (a tx contains a pattern iff it has ALL its items):\n"
-    if counts:
-        for p, c in zip(patterns, counts):
-            t += f"- {p}: aim ~{c} occurrences in these {need} lines.\n"
-    if noise is not None:
-        t += f"- Noise txs (contain NONE of the above): aim ~{noise}.\n"
-    return t
-
-
 def build_prompt_fim(
     mode: str,
     need: int,
@@ -445,59 +444,86 @@ def build_prompt_fim(
     L: int,
     rho: float,
     patterns: List,
-    counts: Optional[List],
-    noise: Optional[int],
+    tgt_supports: List[float],
+    noise_ratio: float,
     seed: int,
     cfg: Dict,
     correction: str = "",
 ) -> List[Dict[str, str]]:
-    """Build system+user messages for FIM generation, adapted to prompt mode."""
+    """Build system+user messages for FIM generation.
+
+    Four prompt strategies (cf. teacher doc §2.2.1):
+      minimal   — numeric parameters only, no application context
+      narrative — rich application context (real retail scenario)
+      fewshot   — 5-10 example transactions included
+      iterative — generate, measure, feed statistics back
+    """
     pc = cfg.get("prompt_config", {})
 
     # ---- System message ----
     if mode == "narrative":
         sys_msg = (
             "You are a realistic data simulator for retail transaction analysis. "
-            "You output ONLY transactional data lines. "
+            "You output ONLY transactional data lines in SPMF format. "
             "No explanations, no headers, no code fences."
         )
     else:
         sys_msg = (
-            "You output ONLY transactional data lines. "
+            "You output ONLY transactional data lines in SPMF format. "
             "No explanations. No headers. No code fences."
         )
 
     # ---- User message ----
     u = ""
 
-    # Narrative: application context block
+    # Narrative: rich application context
     if mode == "narrative":
-        ctx = pc.get("context", "Simulate purchases in a general retail store.")
-        u += f"APPLICATION CONTEXT:\n{ctx}\n"
-        profiles = pc.get("customer_profiles", [])
-        if profiles:
-            u += "\nCustomer profiles:\n"
-            for p in profiles:
-                u += f"  - {p}\n"
-        u += "\n"
+        ctx = pc.get("context", "")
+        if ctx:
+            u += f"APPLICATION CONTEXT:\n{ctx}\n\n"
 
-    u += f"Generate EXACTLY {need} transactions for Frequent Itemset Mining.\n"
+    u += f"Generate exactly {need} transactions for Frequent Itemset Mining.\n\n"
 
-    # Few-shot: examples block
+    # Few-shot: example transactions
     if mode == "fewshot":
         exs = pc.get("examples", [])
         if exs:
-            u += "\nEXAMPLES (desired format and distribution shape):\n"
+            u += "EXAMPLES (showing the desired format and distribution):\n"
             for e in exs:
                 u += f"  {e}\n"
-            u += "(Generate NEW transactions with similar distribution, NOT copies.)\n"
+            u += "(Generate NEW transactions with similar distribution, NOT copies.)\n\n"
 
-    u += _fim_format(need, I)
-    u += _fim_shape(L, I)
-    u += f"\nTARGETS: avg_length ~ {L}, density rho ~ {rho:.4f}\n"
-    u += _fim_patterns(patterns, counts, noise, need)
+    # Numeric parameters
+    u += "PARAMETERS:\n"
+    u += f"- Item IDs: integers in [1, {I}]\n"
+    u += f"- Average transaction length: {L} items per line\n"
+    u += f"- Global density: rho = {rho:.4f}\n"
+    u += f"- Item frequency distribution: power-law (a few items are very frequent, most are rare)\n"
+    u += f"- Transaction length distribution: right-skewed (many short transactions, few long ones; skewness > 1)\n\n"
 
-    # Iterative: corrections
+    # Ground-truth patterns
+    if patterns:
+        u += "GROUND-TRUTH PATTERNS TO EMBED:\n"
+        for p, s in zip(patterns, tgt_supports):
+            cnt = int(round(s * need))
+            u += (
+                f"  - Itemset {p}: target support = {s:.2f}"
+                f" (approx. {cnt}/{need} transactions must contain ALL items of this set)\n"
+            )
+        noise_cnt = int(round(noise_ratio * need))
+        u += (
+            f"- Noise ratio: {noise_ratio:.2f}"
+            f" ({noise_cnt} transactions should contain NONE of the above patterns)\n"
+        )
+        u += "- Remaining transactions: free (may or may not contain a pattern).\n\n"
+
+    # Output format
+    u += "OUTPUT FORMAT (SPMF):\n"
+    u += f"- Exactly {need} lines, one transaction per line.\n"
+    u += "- Each line: space-separated distinct integer IDs, sorted ascending.\n"
+    u += "- No commas, brackets, labels, headers, or code fences.\n"
+
+    # Iterative: statistical corrections from previous chunks
     if mode == "iterative" and correction:
         u += correction
 
@@ -518,87 +544,92 @@ def build_prompt_huim(
     qrange: Sequence[int],
     max_q: int,
     patterns: List,
-    counts: Optional[List],
-    noise: Optional[int],
+    noise_ratio: float,
     seed: int,
     cfg: Dict,
     correction: str = "",
 ) -> List[Dict[str, str]]:
-    """Build system+user messages for HUIM generation, adapted to prompt mode."""
+    """Build system+user messages for HUIM generation.
+
+    Four prompt strategies (cf. teacher doc §2.2.1):
+      minimal   — numeric parameters only
+      narrative — rich application context
+      fewshot   — 5-10 example transactions
+      iterative — generate, measure, feed statistics back
+    """
     pc = cfg.get("prompt_config", {})
     qmin, qmax = int(qrange[0]), int(qrange[1])
-    sc = max(1, int(math.ceil(L / 2)))
-    lt = min(I, max(2 * L, L + 6))
 
     # ---- System message ----
     if mode == "narrative":
         sys_msg = (
             "You are a realistic data simulator for transactional utility analysis. "
-            "You output ONLY HUIM dataset lines. "
+            "You output ONLY HUIM dataset lines in SPMF format. "
             "No explanations, no headers, no code fences."
         )
     else:
         sys_msg = (
-            "You output ONLY HUIM dataset lines. "
+            "You output ONLY HUIM dataset lines in SPMF format. "
             "No explanations. No headers. No code fences."
         )
 
     # ---- User message ----
     u = ""
 
-    # Narrative context
+    # Narrative: rich application context
     if mode == "narrative":
-        ctx = pc.get(
-            "context", "Simulate purchases with utility in a retail store."
-        )
-        u += f"APPLICATION CONTEXT:\n{ctx}\n"
-        profiles = pc.get("customer_profiles", [])
-        if profiles:
-            u += "\nCustomer profiles:\n"
-            for p in profiles:
-                u += f"  - {p}\n"
-        u += "\n"
+        ctx = pc.get("context", "")
+        if ctx:
+            u += f"APPLICATION CONTEXT:\n{ctx}\n\n"
 
-    u += f"Generate EXACTLY {need} transactions in SPMF HUIM format.\n"
+    u += f"Generate exactly {need} transactions in SPMF HUIM format.\n\n"
 
-    # Few-shot examples
+    # Few-shot: example transactions
     if mode == "fewshot":
         exs = pc.get("examples", [])
         if exs:
-            u += "\nEXAMPLES (format: items:TU:utilities):\n"
+            u += "EXAMPLES (format: items:TU:utilities):\n"
             for e in exs:
                 u += f"  {e}\n"
-            u += "(Generate NEW transactions, NOT copies.)\n"
+            u += "(Generate NEW transactions with similar distribution, NOT copies.)\n\n"
 
-    u += (
-        f"\nFORMAT (STRICT):\n"
-        f"- Exactly {need} non-empty lines.\n"
-        f'- Each: "i1 i2 ...:TU:u1 u2 ..." with exactly 2 colons.\n'
-        f"- Items: distinct ints in [1,{I}], sorted ascending.\n"
-        f"- Utilities: positive ints, same count as items.\n"
-        f"- TU = sum(utilities).\n"
-        f"- Per-item quantity q in [{qmin},{qmax}], q <= {max_q}; u = q * profit.\n"
-    )
-    u += (
-        f"\nSTATISTICAL SHAPE:\n"
-        f"- Lengths right-skewed: >=50% <= {sc}, >=8% >= {lt}.\n"
-        f"- Item popularity heavy-tailed.\n"
-    )
-    u += f"\nTARGETS: avg_length ~ {L}, density rho ~ {rho:.4f}\n"
+    # Numeric parameters
+    u += "PARAMETERS:\n"
+    u += f"- Item IDs: integers in [1, {I}]\n"
+    u += f"- Average transaction length: {L} items per line\n"
+    u += f"- Global density: rho = {rho:.4f}\n"
+    u += f"- Item frequency distribution: power-law (a few items very frequent, most rare)\n"
+    u += f"- Transaction length distribution: right-skewed (skewness > 1)\n"
+    u += f"- Per-item quantity q in [{qmin}, {qmax}], max {max_q}\n"
+    u += f"- Per-item utility = q * profit(item)\n\n"
+
+    # Output format
+    u += "OUTPUT FORMAT (SPMF HUIM):\n"
+    u += f"- Exactly {need} lines, one transaction per line.\n"
+    u += '- Each line: "i1 i2 ...:TU:u1 u2 ..." (exactly 2 colons)\n'
+    u += f"- Items: distinct integers in [1, {I}], sorted ascending\n"
+    u += "- Utilities: positive integers, same count as items\n"
+    u += "- TU = sum of all utilities in the line\n\n"
 
     if profits is not None and I <= 500:
-        u += "\nPROFITS (1-indexed list, use exactly):\n"
-        u += json.dumps(profits[1:]) + "\n"
+        u += "PROFIT TABLE (1-indexed, item_id -> unit profit):\n"
+        u += json.dumps(profits[1:]) + "\n\n"
 
+    # Ground-truth HUIs
     if patterns:
-        u += "\nPLANTED HUI PATTERNS:\n"
-        if counts:
-            for p, c in zip(patterns, counts):
-                u += f"- {p}: aim ~{c} occurrences.\n"
-        if noise is not None:
-            u += f"- Noise txs: aim ~{noise}.\n"
+        huis = cfg.get("huim", {}).get("ground_truth_huis", [])
+        u += "GROUND-TRUTH HIGH-UTILITY ITEMSETS TO EMBED:\n"
+        for h in huis:
+            p = h["itemset"]
+            tu = h.get("target_utility", "?")
+            u += f"  - Itemset {p}: target total utility ≈ {tu}\n"
+        noise_cnt = int(round(noise_ratio * need))
+        u += (
+            f"- Noise ratio: {noise_ratio:.2f}"
+            f" ({noise_cnt} transactions should contain NONE of the above patterns)\n\n"
+        )
 
-    # Iterative corrections
+    # Iterative: statistical corrections
     if mode == "iterative" and correction:
         u += correction
 
@@ -769,14 +800,6 @@ def generate_fim(
             break
 
         need = min(chunk, D_req - len(collected))
-        c_counts = (
-            [int(round(s * need)) for s in tgt_supports]
-            if patterns
-            else None
-        )
-        c_noise = (
-            int(round(noise_ratio * need)) if patterns else None
-        )
 
         # Iterative feedback: compute corrections every N calls
         if (
@@ -804,8 +827,8 @@ def generate_fim(
             L=L_req,
             rho=rho_req,
             patterns=patterns,
-            counts=c_counts,
-            noise=c_noise,
+            tgt_supports=tgt_supports,
+            noise_ratio=noise_ratio,
             seed=rng.randint(1, 10**9),
             cfg=cfg,
             correction=correction if prompt_mode == "iterative" else "",
@@ -933,14 +956,6 @@ def generate_huim(
             break
 
         need = min(chunk, D_req - len(col_items))
-        c_counts = (
-            [max(1, int(round(0.08 * need))) for _ in patterns]
-            if patterns
-            else None
-        )
-        c_noise = (
-            int(round(noise_ratio * need)) if patterns else None
-        )
 
         # Iterative feedback
         if (
@@ -952,7 +967,6 @@ def generate_huim(
             stats = compute_stats_huim(
                 col_items, col_tu, col_utils, I_req, patterns, noise_ratio
             )
-            # Use 0.08 as default support target for HUIM patterns
             correction = build_correction_text(
                 stats,
                 L_req,
@@ -977,8 +991,7 @@ def generate_huim(
             qrange=qrange,
             max_q=max_q,
             patterns=patterns,
-            counts=c_counts,
-            noise=c_noise,
+            noise_ratio=noise_ratio,
             seed=rng.randint(1, 10**9),
             cfg=cfg,
             correction=correction if prompt_mode == "iterative" else "",
@@ -1069,10 +1082,10 @@ def main() -> None:
     ap.add_argument(
         "--chunk-size",
         type=int,
-        default=80,
-        help="Requested lines per LLM call (default: 80)",
+        default=50,
+        help="Requested lines per LLM call (default: 50)",
     )
-    ap.add_argument("--max-tokens", type=int, default=6500)
+    ap.add_argument("--max-tokens", type=int, default=8000)
     ap.add_argument("--temperature", type=float, default=0.25)
     ap.add_argument(
         "--sleep", type=float, default=0.3, help="Sleep between API calls (s)"
