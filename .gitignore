@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+
+statistical-model/datasets/
+statistical-model/results/figures/
