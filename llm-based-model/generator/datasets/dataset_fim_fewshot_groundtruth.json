@@ -1,24 +1,24 @@
 {
   "data_type": "fim",
-  "prompt_mode": "iterative",
+  "prompt_mode": "fewshot",
   "config": {
-    "num_transactions": 1000,
-    "num_items": 200,
+    "num_transactions": 200,
+    "num_items": 30,
     "avg_length": 8,
-    "density": 0.04,
+    "density": 0.26,
     "ground_truth": [
       {
         "itemset": [
           3,
           17,
-          42
+          25
         ],
         "target_support": 0.25
       },
       {
         "itemset": [
           5,
-          99
+          29
         ],
         "target_support": 0.1
       }
@@ -26,36 +26,43 @@
     "noise_ratio": 0.15,
     "output_format": "spmf",
     "prompt_config": {
-      "feedback_interval": 3
+      "examples_description": "Examples of valid SPMF output lines:",
+      "examples": [
+        "1 4 5 12 29",
+        "3 8 17 22 25 30",
+        "2 5 9 11 14 26 29",
+        "3 7 10 17 21 25",
+        "6 13 18 19"
+      ]
     }
   },
   "measured": {
-    "D": 1000,
-    "I_used": 200,
-    "avg_length": 5.162,
-    "density": 0.02581,
-    "skewness": 25.7822,
-    "alpha": 1.3436,
+    "D": 200,
+    "I_used": 30,
+    "avg_length": 16.6,
+    "density": 0.553333,
+    "skewness": -0.3886,
+    "alpha": 1.3037,
     "pattern_supports": [
       {
         "itemset": [
           3,
           17,
-          42
+          25
         ],
         "target_support": 0.25,
-        "measured_support": 0.821
+        "measured_support": 0.325
       },
       {
         "itemset": [
           5,
-          99
+          29
         ],
         "target_support": 0.1,
-        "measured_support": 0.071
+        "measured_support": 0.27
       }
     ],
-    "noise_ratio": 0.12
+    "noise_ratio": 0.62
   },
-  "api_calls": 6
+  "api_calls": 9
 }

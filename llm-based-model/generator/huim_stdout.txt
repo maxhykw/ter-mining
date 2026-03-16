@@ -1,26 +1,0 @@
-[INFO] type=huim  prompt=minimal  D=1000  I=200  model=deepseek-chat
-[OK] Profits: dataset_huim_minimal_profits.txt
-[minimal] [----------------------------] 0/1000 (  0.0%)[minimal] [#---------------------------] 50/1000 (  5.0%)[minimal] [##--------------------------] 100/1000 ( 10.0%)[minimal] [####------------------------] 150/1000 ( 15.0%)[minimal] [#####-----------------------] 202/1000 ( 20.2%)[minimal] [#######---------------------] 254/1000 ( 25.4%)[minimal] [########--------------------] 304/1000 ( 30.4%)[minimal] [#########-------------------] 351/1000 ( 35.1%)[minimal] [###########-----------------] 401/1000 ( 40.1%)[minimal] [############----------------] 450/1000 ( 45.0%)[minimal] [#############---------------] 499/1000 ( 49.9%)[minimal] [###############-------------] 550/1000 ( 55.0%)[minimal] [############################] 1000/1000 (100.0%)
-[OK] Dataset: dataset_huim_minimal.dat  (txs=1000, calls=12)
-[OK] Groundtruth: dataset_huim_minimal_groundtruth.json
-
-========================================================
-  GENERATION REPORT  (HUIM / minimal)
-========================================================
-  Measure             Requested       Actual
-  ------------------------------------------
-  |D|                      1000         1000
-  |I| used                  200          200
-  avg_length               8.00         5.99
-  density                0.0400       0.0299
-  skewness                >1.00        10.45
-  tail alpha            1.5-3.0         1.76
-
-  Pattern supports:
-    [3, 17]:  measured=0.672
-    [99]:  measured=0.614
-
-  Noise ratio: target=0.150, actual=0.279
-  Avg TU per tx: 84.1
-  Total utility u(D): 84054
-

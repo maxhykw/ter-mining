@@ -52,6 +52,10 @@ import requests
 # ────────────────────────────────────────────────────────────
 DEEPSEEK_MAX_TOKENS = 8192
 PROMPT_MODES = ("minimal", "narrative", "fewshot", "iterative")
+BASE_DIR = Path(__file__).resolve().parent
+CONFIG_DIR = BASE_DIR / "configs"
+DATASET_DIR = BASE_DIR / "datasets"
+RUNS_DIR = BASE_DIR / "runs"
 
 
 # ────────────────────────────────────────────────────────────
@@ -148,9 +152,31 @@ def infer_type(cfg: Dict[str, Any]) -> str:
     return "huim" if "huim" in cfg else "fim"
 
 
+def resolve_input_path(raw: str, fallback_dir: Path) -> Path:
+    """Resolve a path from cwd first, then from a managed folder."""
+    p = Path(raw)
+    if p.exists():
+        return p
+    cand = fallback_dir / raw
+    if cand.exists():
+        return cand
+    return p
+
+
+def resolve_output_path(raw_out: str, data_type: str, prompt_mode: str) -> Path:
+    """Use managed datasets dir by default and for bare relative names."""
+    if not raw_out:
+        return auto_output_path(data_type, prompt_mode)
+
+    p = Path(raw_out)
+    if p.is_absolute() or str(p.parent) not in ("", "."):
+        return p
+    return DATASET_DIR / p
+
+
 def auto_output_path(data_type: str, prompt_mode: str) -> Path:
     """Generate default output filename with type and mode suffix."""
-    return Path(f"dataset_{data_type}_{prompt_mode}.dat")
+    return DATASET_DIR / f"dataset_{data_type}_{prompt_mode}.dat"
 
 
 # ────────────────────────────────────────────────────────────
@@ -384,54 +410,36 @@ def build_correction_text(
     tgt_supports: List[float],
     noise_ratio: float,
 ) -> str:
-    """Build textual corrections based on measured vs target statistics."""
-    corr: List[str] = []
+    """Build iterative feedback in the draft style used for corrective prompting."""
+    pat_sups = stats.get("pattern_supports", [])
 
-    al = stats.get("avg_len", 0)
-    if al and abs(al - L_req) / max(L_req, 1) > 0.05:
-        d = "LONGER" if al < L_req else "SHORTER"
-        deficit = L_req - al
-        corr.append(
-            f"URGENT — avg_length={al:.1f} but target={L_req}. "
-            f"Every line needs ~{abs(deficit):.0f} {'more' if deficit > 0 else 'fewer'} items. "
-            f"Generate MUCH {d} transactions NOW."
-        )
+    # Pick the most deviating planted pattern for explicit corrective feedback.
+    focus_pat = patterns[0] if patterns else []
+    focus_tgt = tgt_supports[0] if tgt_supports else 0.0
+    focus_act = pat_sups[0] if pat_sups else 0.0
+    max_dev = -1.0
+    for p, tgt, act in zip(patterns, tgt_supports, pat_sups):
+        dev = abs(float(act) - float(tgt))
+        if dev > max_dev:
+            max_dev = dev
+            focus_pat, focus_tgt, focus_act = p, float(tgt), float(act)
 
-    rho = stats.get("density", 0)
-    if rho and abs(rho - rho_req) / max(rho_req, 0.001) > 0.10:
-        d = "MORE items" if rho < rho_req else "FEWER items"
-        corr.append(
-            f"density={rho:.4f} target={rho_req:.4f} -> use {d} per transaction"
-        )
+    al = float(stats.get("avg_len", 0.0))
+    trend_len = "increase" if al < L_req else "decrease"
+    trend_pat = "increase" if focus_act < focus_tgt else "decrease"
 
-    for p, tgt, act in zip(
-        patterns, tgt_supports, stats.get("pattern_supports", [])
-    ):
-        if abs(act - tgt) > 0.03:
-            d = "MORE" if act < tgt else "FEWER"
-            corr.append(
-                f"Pattern {p}: support={act:.3f} target={tgt:.3f} -> {d} occurrences"
-            )
+    # Mention two item ids from the focused pattern for direct frequency guidance.
+    item_a = focus_pat[0] if focus_pat else 1
+    item_b = focus_pat[1] if len(focus_pat) > 1 else item_a
 
-    if patterns and abs(stats.get("noise_ratio", 0) - noise_ratio) > 0.05:
-        d = "MORE" if stats["noise_ratio"] < noise_ratio else "FEWER"
-        corr.append(
-            f"noise={stats['noise_ratio']:.3f} target={noise_ratio:.3f} -> {d} noise transactions"
-        )
+    lines = [
+        "\n\nITERATIVE FEEDBACK (use this to correct the next batch):",
+        f"- Previous run feedback: Your last generation produced an average transaction length of {al:.2f} (target was {L_req:.2f}) and itemset {focus_pat} had support {focus_act:.3f} (target was {focus_tgt:.3f}). The item support distribution was too uniform.",
+        f"- Correction request: Generate the next transactions in a way that preserves global targets for the final dataset. You must {trend_len} average transaction length toward exactly {L_req:.2f}. You must {trend_pat} the frequency/co-occurrence of items {item_a} and {item_b} so itemset {focus_pat} moves toward target support. Ensure a few items appear very frequently while most are rare to create a power-law distribution.",
+        "- Output format: SPMF only. Space-separated integers, one transaction per line.",
+    ]
 
-    sk = stats.get("skewness", 0)
-    if sk < 1.0:
-        corr.append(
-            f"skewness={sk:.2f} (need >1.0) -> more very-short + a few very-long txs"
-        )
-
-    if not corr:
-        return ""
-
-    return (
-        "\n\nSTATISTICAL CORRECTIONS (from data generated so far — adjust output):\n"
-        + "".join(f"  - {c}\n" for c in corr)
-    )
+    return "\n".join(lines)
 
 
 # ────────────────────────────────────────────────────────────
@@ -473,59 +481,62 @@ def build_prompt_fim(
             "No explanations. No headers. No code fences."
         )
 
+    D_total = int(cfg.get("num_transactions", need))
+    I_total = int(cfg.get("num_items", I))
+    p1 = patterns[0] if len(patterns) > 0 else []
+    p2 = patterns[1] if len(patterns) > 1 else []
+    s1 = float(tgt_supports[0]) if len(tgt_supports) > 0 else 0.0
+    s2 = float(tgt_supports[1]) if len(tgt_supports) > 1 else 0.0
+    c1 = int(round(s1 * D_total))
+    c2 = int(round(s2 * D_total))
+    noise_cnt = int(round(noise_ratio * D_total))
+
     # ---- User message ----
-    u = ""
-
-    # Narrative: rich application context
-    if mode == "narrative":
-        ctx = pc.get("context", "")
-        if ctx:
-            u += f"APPLICATION CONTEXT:\n{ctx}\n\n"
-
-    u += f"Generate exactly {need} transactions for Frequent Itemset Mining.\n\n"
-
-    # Few-shot: example transactions
-    if mode == "fewshot":
-        exs = pc.get("examples", [])
-        if exs:
-            u += "EXAMPLES (showing the desired format and distribution):\n"
-            for e in exs:
-                u += f"  {e}\n"
-            u += "(Generate NEW transactions with similar distribution, NOT copies.)\n\n"
-
-    # Numeric parameters
-    u += "PARAMETERS:\n"
-    u += f"- Item IDs: integers in [1, {I}]\n"
-    u += f"- Average transaction length: {L} items per line\n"
-    u += f"- Global density: rho = {rho:.4f}\n"
-    u += f"- Item frequency distribution: power-law (a few items are very frequent, most are rare)\n"
-    u += f"- Transaction length distribution: right-skewed (many short transactions, few long ones; skewness > 1)\n\n"
-
-    # Ground-truth patterns
-    if patterns:
-        u += "GROUND-TRUTH PATTERNS TO EMBED:\n"
-        for p, s in zip(patterns, tgt_supports):
-            cnt = int(round(s * need))
-            u += (
-                f"  - Itemset {p}: target support = {s:.2f}"
-                f" (approx. {cnt}/{need} transactions must contain ALL items of this set)\n"
-            )
-        noise_cnt = int(round(noise_ratio * need))
-        u += (
-            f"- Noise ratio: {noise_ratio:.2f}"
-            f" ({noise_cnt} transactions should contain NONE of the above patterns)\n"
+    if mode == "minimal":
+        u = (
+            "- Generate a synthetic transactional dataset.\n"
+            "- Numeric Parameters: "
+            f"For this batch, you must generate exactly {need} NEW transactions. The full dataset target is {D_total} transactions. "
+            f"The vocabulary consists of integer item IDs from 1 to {I_total}. "
+            f"The average transaction length must be {L} items. The global density is {rho:.2f}. "
+            f"{int(round(noise_ratio * 100))}% of the transactions must be noise (containing no planted patterns).\n"
+            "- Ground-truth Patterns: embed the following patterns:\n"
+            f"- Itemset {p1} must appear in exactly {int(round(s1 * 100))}% of the transactions ({c1} transactions).\n"
+            f"- Itemset {p2} must appear in exactly {int(round(s2 * 100))}% of the transactions ({c2} transactions).\n"
+            "- Output Format: You must use the SPMF format exactly. Output only integer item IDs separated by spaces. "
+            "Output exactly one transaction per line. Do not output any other text.\n"
         )
-        u += "- Remaining transactions: free (may or may not contain a pattern).\n\n"
-
-    # Output format
-    u += "OUTPUT FORMAT (SPMF):\n"
-    u += f"- Exactly {need} lines, one transaction per line.\n"
-    u += "- Each line: space-separated distinct integer IDs, sorted ascending.\n"
-    u += "- No commas, brackets, labels, headers, or code fences.\n"
-
-    # Iterative: statistical corrections from previous chunks
-    if mode == "iterative" and correction:
-        u += correction
+    elif mode == "narrative":
+        ctx = pc.get("context", "")
+        u = (
+            f"{ctx}\n\n"
+            f"Current batch request: output exactly {need} NEW transactions for this batch while keeping the final dataset aligned with the global targets above.\n"
+            "Use strict SPMF format only (space-separated integer IDs, one transaction per line, no extra text).\n"
+        )
+    elif mode == "fewshot":
+        exs = pc.get("examples", [])
+        ex_block = "\n".join(str(e) for e in exs)
+        u = (
+            "Generate a synthetic transactional dataset.\n"
+            f"Numeric Parameters: Generate {D_total} transactions total. Use items 1 through {I_total}. "
+            f"Average transaction length is {L}. Noise ratio is {noise_ratio:.2f}.\n"
+            "Ground-truth patterns:\n"
+            f"- Embed {p1} with {s1:.2f} support;\n"
+            f"- Embed {p2} with {s2:.2f} support;\n"
+            "Output Format: SPMF format exactly (space-separated integers, one line per transaction).\n"
+            "Examples of valid SPMF output lines:\n"
+            f"{ex_block}\n"
+            f"Now, output exactly {need} NEW transactions for this batch.\n"
+        )
+    else:
+        # Iterative mode: draft style + measured correction feedback.
+        u = (
+            f"Generate a synthetic transactional dataset with global targets: {D_total} rows, items 1-{I_total}, "
+            f"avg length {L}, density {rho:.2f}, noise ratio {noise_ratio:.2f}, planted patterns {p1}@{s1:.2f} and {p2}@{s2:.2f}.\n"
+            f"For this call, output exactly {need} NEW transactions in SPMF format.\n"
+        )
+        if correction:
+            u += correction + "\n"
 
     u += f"\nSeed hint: {seed}"
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": u}]
@@ -789,6 +800,8 @@ def generate_fim(
     )
 
     collected: List[List[int]] = []
+    seen_txs: set[Tuple[int, ...]] = set()
+    skipped_dups = 0
     calls = 0
     correction = ""
 
@@ -841,6 +854,12 @@ def generate_fim(
 
         if txs:
             for t in txs:
+                if args.dedup:
+                    key = tuple(t)
+                    if key in seen_txs:
+                        skipped_dups += 1
+                        continue
+                    seen_txs.add(key)
                 collected.append(t)
                 if len(collected) >= D_req:
                     break
@@ -852,9 +871,11 @@ def generate_fim(
     collected = collected[:D_req]
 
     # Output
-    out = Path(args.out) if args.out else auto_output_path("fim", prompt_mode)
+    out = resolve_output_path(args.out, "fim", prompt_mode)
     write_fim(out, collected)
     print(f"[OK] Dataset: {out}  (txs={len(collected)}, calls={calls})")
+    if args.dedup:
+        print(f"[INFO] Dedup enabled: skipped {skipped_dups} duplicate line(s).")
 
     # Ground truth JSON
     final = compute_stats_fim(
@@ -936,7 +957,7 @@ def generate_huim(
     if profits is None:
         raise RuntimeError("Failed to generate valid profit table after retries.")
 
-    out = Path(args.out) if args.out else auto_output_path("huim", prompt_mode)
+    out = resolve_output_path(args.out, "huim", prompt_mode)
     prof_path = out.with_name(out.stem + "_profits.txt")
     write_profits(prof_path, profits)
     print(f"[OK] Profits: {prof_path}")
@@ -1064,7 +1085,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(
         description="TER Synthetic Transactional Data Generator (4 prompt strategies)"
     )
-    ap.add_argument("--config", required=True, help="Configuration JSON file")
+    ap.add_argument("--config", required=True, help="Configuration JSON file (auto-searches ./configs)")
     ap.add_argument(
         "--prompt-mode",
         default="minimal",
@@ -1074,7 +1095,7 @@ def main() -> None:
     ap.add_argument(
         "--out",
         default="",
-        help="Output path (default: auto-named dataset_<type>_<mode>.dat)",
+        help="Output path (default: ./datasets/dataset_<type>_<mode>.dat)",
     )
     ap.add_argument("--base-url", default="https://api.deepseek.com")
     ap.add_argument("--model", default="deepseek-chat")
@@ -1093,9 +1114,15 @@ def main() -> None:
     ap.add_argument(
         "--max-calls", type=int, default=200, help="Safety cap on API calls"
     )
+    ap.add_argument(
+        "--dedup",
+        action="store_true",
+        help="Skip duplicated FIM transactions during collection.",
+    )
     args = ap.parse_args()
 
-    cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    cfg_path = resolve_input_path(args.config, CONFIG_DIR)
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     data_type = infer_type(cfg)
     prompt_mode = args.prompt_mode
 

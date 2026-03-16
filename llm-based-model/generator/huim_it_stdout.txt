@@ -1,32 +1,0 @@
-[INFO] type=huim  prompt=iterative  D=1000  I=200  model=deepseek-chat
-[OK] Profits: dataset_huim_iterative_profits.txt
-[iterative] [----------------------------] 0/1000 (  0.0%)[iterative] [##--------------------------] 97/1000 (  9.7%)[iterative] [####------------------------] 146/1000 ( 14.6%)[iterative] [#####-----------------------] 195/1000 ( 19.5%)
-  [iterative] 6 correction(s) at call #4
-[iterative] [######----------------------] 234/1000 ( 23.4%)[iterative] [#########-------------------] 332/1000 ( 33.2%)[iterative] [##########------------------] 384/1000 ( 38.4%)
-  [iterative] 5 correction(s) at call #7
-[iterative] [############----------------] 433/1000 ( 43.3%)[iterative] [#############---------------] 483/1000 ( 48.3%)[iterative] [##############--------------] 532/1000 ( 53.2%)
-  [iterative] 5 correction(s) at call #10
-[iterative] [################------------] 581/1000 ( 58.1%)[iterative] [############################] 1000/1000 (100.0%)
-[OK] Dataset: dataset_huim_iterative.dat  (txs=1000, calls=11)
-[OK] Groundtruth: dataset_huim_iterative_groundtruth.json
-
-========================================================
-  GENERATION REPORT  (HUIM / iterative)
-========================================================
-  Measure             Requested       Actual
-  ------------------------------------------
-  |D|                      1000         1000
-  |I| used                  200          200
-  avg_length               8.00         6.27
-  density                0.0400       0.0313
-  skewness                >1.00         4.09
-  tail alpha            1.5-3.0         1.69
-
-  Pattern supports:
-    [3, 17]:  measured=0.380
-    [99]:  measured=0.341
-
-  Noise ratio: target=0.150, actual=0.390
-  Avg TU per tx: 140.2
-  Total utility u(D): 140233
-

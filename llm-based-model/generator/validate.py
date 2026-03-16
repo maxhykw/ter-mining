@@ -40,6 +40,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+BASE_DIR = Path(__file__).resolve().parent
+CONFIG_DIR = BASE_DIR / "configs"
+DATASET_DIR = BASE_DIR / "datasets"
+RUNS_DIR = BASE_DIR / "runs"
+
 # -----------------------------
 # Thresholds (teacher doc)
 # -----------------------------
@@ -75,6 +80,33 @@ except Exception:
 # -----------------------------
 def read_json(path: Path) -> Dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+def resolve_input_path(raw: str, fallback_dir: Path) -> Path:
+    """Resolve from cwd first, then fallback managed folder."""
+    p = Path(raw)
+    if p.exists():
+        return p
+    cand = fallback_dir / raw
+    if cand.exists():
+        return cand
+    return p
+
+def resolve_output_root(raw_outdir: str, cfg_path: Optional[Path], ofat_dir: str) -> Path:
+    """Choose a structured output root under ./runs when outdir is not provided."""
+    if raw_outdir:
+        p = Path(raw_outdir)
+        if p.is_absolute() or str(p.parent) not in ("", "."):
+            return p
+        return RUNS_DIR / p
+
+    if ofat_dir:
+        return RUNS_DIR / "validation" / f"ofat_{Path(ofat_dir).name}"
+
+    if cfg_path is not None:
+        cfg_stem = cfg_path.stem.replace("config_", "")
+        return RUNS_DIR / "validation" / cfg_stem
+
+    return RUNS_DIR / "validation" / "default"
 
 def infer_mode(cfg: Dict[str, Any]) -> str:
     return "huim" if "huim" in cfg else "fim"
@@ -270,16 +302,31 @@ def fit_powerlaw_tail_mle(values: Sequence[float], tail_quantile: float = 0.80) 
     Heuristic tail fit for continuous power law using MLE:
       alpha = 1 + n / sum(log(x/xmin))
     Choose xmin as the tail_quantile (e.g., top 20% supports).
+
+    Note:
+    For small item universes (e.g., I=30), a fixed tail size >=10 can be too strict
+    when using a high quantile (top 20% gives only ~6 points). We therefore relax the
+    minimum tail size adaptively while keeping a floor of 5 points.
     """
     xs = [x for x in values if x > 0]
-    if len(xs) < 10:
+    if len(xs) < 8:
         return None
+
     xs_sorted = sorted(xs)
-    q_idx = int(max(0, min(len(xs_sorted) - 1, math.floor(tail_quantile * (len(xs_sorted) - 1)))))
+
+    n = len(xs_sorted)
+    # Adaptive minimum tail size: large datasets keep 10, small datasets relax to >=5.
+    min_tail_n = max(5, min(10, n // 2))
+    q_idx = int(max(0, min(n - 1, math.floor(tail_quantile * (n - 1)))))
+    # Ensure chosen quantile still leaves enough points in the tail.
+    max_allowed_q_idx = n - min_tail_n
+    q_idx = min(q_idx, max_allowed_q_idx)
+
     xmin = xs_sorted[q_idx]
     tail = [x for x in xs if x >= xmin]
-    if len(tail) < 10:
+    if len(tail) < min_tail_n:
         return None
+
     denom = sum(math.log(x / xmin) for x in tail if x >= xmin and x > 0)
     if denom <= 1e-12:
         return None
@@ -1010,12 +1057,12 @@ def print_step3(rep: Dict[str, Any]) -> None:
 # -----------------------------
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", help="Config JSON path (teacher format).")
-    ap.add_argument("--data", nargs="*", help="Dataset file path(s). If multiple, Step2 will do reproducibility check.")
+    ap.add_argument("--config", help="Config JSON path (auto-searches ./configs).")
+    ap.add_argument("--data", nargs="*", help="Dataset file path(s) (auto-searches ./datasets). If multiple, Step2 will do reproducibility check.")
     ap.add_argument("--profits", default="", help="HUIM profits table path. Default: <data_stem>_profits.txt")
     ap.add_argument("--spmf", default="", help="Path to spmf.jar for Step3/4 mining.")
     ap.add_argument("--java", default="java", help="Java command (default: java)")
-    ap.add_argument("--outdir", default="results_validation", help="Output dir for reports/plots/csv")
+    ap.add_argument("--outdir", default="", help="Output dir for reports/plots/csv (default: ./runs/validation/<mode>)")
     ap.add_argument("--steps", nargs="*", default=["1", "2", "3", "4"], help="Which steps to run: 1 2 3 4")
     # Step3 options
     ap.add_argument("--no-sweep", action="store_true", help="Disable theta sweep in Step3 for FIM.")
@@ -1026,17 +1073,20 @@ def main() -> None:
     args = ap.parse_args()
 
     steps = set(args.steps)
-    outdir = Path(args.outdir)
+
+    cfg_path_for_outdir = resolve_input_path(args.config, CONFIG_DIR) if args.config else None
+    outdir = resolve_output_root(args.outdir, cfg_path_for_outdir, args.ofat_dir)
+
     ensure_outdir(outdir)
 
     # Step4 only mode
     if "4" in steps and args.ofat_dir:
-        spmf_jar = Path(args.spmf) if args.spmf else None
+        spmf_jar = resolve_input_path(args.spmf, BASE_DIR) if args.spmf else None
         if not args.ofat_param:
             print("[ERROR] --ofat-param is required for Step4 when --ofat-dir is set.", file=sys.stderr)
             raise SystemExit(2)
         ok4, rep4 = step4_ofat(
-            ofat_dir=Path(args.ofat_dir),
+            ofat_dir=resolve_input_path(args.ofat_dir, BASE_DIR),
             param_name=args.ofat_param,
             data_name=args.ofat_data_name,
             outdir=outdir / "step4",
@@ -1053,11 +1103,12 @@ def main() -> None:
         print("[ERROR] Need --config and --data (unless using Step4 with --ofat-dir).", file=sys.stderr)
         raise SystemExit(2)
 
-    cfg = read_json(Path(args.config))
+    cfg_path = resolve_input_path(args.config, CONFIG_DIR)
+    cfg = read_json(cfg_path)
     mode = infer_mode(cfg)
     I_req = int(cfg["num_items"])
 
-    data_paths = [Path(p) for p in args.data]
+    data_paths = [resolve_input_path(p, DATASET_DIR) for p in args.data]
     datasets: List[ParsedDataset] = []
     for p in data_paths:
         if mode == "huim":
@@ -1068,7 +1119,7 @@ def main() -> None:
     profits_path = None
     if mode == "huim":
         if args.profits:
-            profits_path = Path(args.profits)
+            profits_path = resolve_input_path(args.profits, DATASET_DIR)
         else:
             profits_path = data_paths[0].with_name(data_paths[0].stem + "_profits.txt")
 
@@ -1094,7 +1145,7 @@ def main() -> None:
             print("[WARN] Step3 requires --spmf path to spmf.jar. Skipping Step3.")
             full_report["steps"]["3"] = {"skipped": True, "reason": "missing --spmf"}
         else:
-            spmf_jar = Path(args.spmf)
+            spmf_jar = resolve_input_path(args.spmf, BASE_DIR)
             ok3, rep3 = step3_ground_truth(
                 cfg=cfg,
                 dataset_path=data_paths[0],

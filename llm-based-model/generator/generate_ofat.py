@@ -8,22 +8,22 @@ This script generates multiple datasets, varying one parameter at a time while k
 
 Usage:
   # FIM density series (5 datasets with different densities)
-  python generate_ofat.py --base-config config_fim_example.json --param density --values 0.01 0.05 0.10 0.20 0.40 --outdir ../ofat_datasets/fim_density
+    python generate_ofat.py --base-config config_fim_minimal.json --param density --values 0.01 0.05 0.10 0.20 0.40
 
   # FIM dataset size series
-  python generate_ofat.py --base-config config_fim_example.json --param num_transactions --values 100 500 2000 10000 50000 --outdir ../ofat_datasets/fim_size
+    python generate_ofat.py --base-config config_fim_minimal.json --param num_transactions --values 100 500 2000 10000 50000
 
   # FIM vocabulary size series
-  python generate_ofat.py --base-config config_fim_example.json --param num_items --values 20 100 500 1000 5000 --outdir ../ofat_datasets/fim_vocab
+    python generate_ofat.py --base-config config_fim_minimal.json --param num_items --values 20 100 500 1000 5000
 
   # FIM avg length series
-  python generate_ofat.py --base-config config_fim_example.json --param avg_length --values 3 5 8 15 25 --outdir ../ofat_datasets/fim_length
+    python generate_ofat.py --base-config config_fim_minimal.json --param avg_length --values 3 5 8 15 25
 
   # FIM noise ratio series
-  python generate_ofat.py --base-config config_fim_example.json --param noise_ratio --values 0 0.1 0.2 0.4 0.6 --outdir ../ofat_datasets/fim_noise
+    python generate_ofat.py --base-config config_fim_minimal.json --param noise_ratio --values 0 0.1 0.2 0.4 0.6
 
   # HUIM max quantity series
-  python generate_ofat.py --base-config config_huim.json --param huim.max_quantity --values 2 5 10 20 50 --outdir ../ofat_datasets/huim_maxq
+    python generate_ofat.py --base-config config_huim_minimal.json --param huim.max_quantity --values 2 5 10 20 50
 
 Notes:
 - Requires DEEPSEEK_API_KEY environment variable
@@ -40,6 +40,21 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Dict, List
+
+
+BASE_DIR = Path(__file__).resolve().parent
+CONFIG_DIR = BASE_DIR / "configs"
+RUNS_DIR = BASE_DIR / "runs"
+
+
+def resolve_input_path(raw: str, fallback_dir: Path) -> Path:
+    p = Path(raw)
+    if p.exists():
+        return p
+    cand = fallback_dir / raw
+    if cand.exists():
+        return cand
+    return p
 
 
 def set_nested_param(config: Dict[str, Any], param_path: str, value: Any) -> None:
@@ -94,17 +109,17 @@ def adjust_avg_length_constraints(config: Dict[str, Any]) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate OFAT dataset series for Step 4 validation")
-    ap.add_argument("--base-config", required=True, help="Base config JSON file")
+    ap.add_argument("--base-config", required=True, help="Base config JSON file (auto-searches ./configs)")
     ap.add_argument("--param", required=True, help="Parameter name to vary (use dot notation for nested, e.g., huim.max_quantity)")
     ap.add_argument("--values", nargs="+", required=True, help="Parameter values to test")
-    ap.add_argument("--outdir", required=True, help="Output directory for OFAT series")
+    ap.add_argument("--outdir", default="", help="Output directory for OFAT series (default: ./runs/ofat/<config>_<param>)")
     ap.add_argument("--chunk-size", type=int, default=80, help="Chunk size for generation (default: 80)")
     ap.add_argument("--max-tokens", type=int, default=6500, help="Max tokens per LLM call (default: 6500)")
     ap.add_argument("--dataset-name", default="dataset.dat", help="Dataset filename (default: dataset.dat)")
     args = ap.parse_args()
 
     # Load base config
-    base_config_path = Path(args.base_config)
+    base_config_path = resolve_input_path(args.base_config, CONFIG_DIR)
     if not base_config_path.exists():
         print(f"[ERROR] Base config not found: {base_config_path}", file=sys.stderr)
         return
@@ -129,7 +144,13 @@ def main() -> None:
                 # Keep as string
                 parsed_values.append(v)
 
-    outdir = Path(args.outdir)
+    if args.outdir:
+        outdir = Path(args.outdir)
+        if not outdir.is_absolute() and str(outdir.parent) in ("", "."):
+            outdir = RUNS_DIR / "ofat" / outdir
+    else:
+        safe_param = args.param.replace(".", "_")
+        outdir = RUNS_DIR / "ofat" / f"{base_config_path.stem}_{safe_param}"
     outdir.mkdir(parents=True, exist_ok=True)
 
     print(f"[INFO] Generating OFAT series: {args.param}")
@@ -166,7 +187,7 @@ def main() -> None:
         dataset_path = case_dir / args.dataset_name
         cmd = [
             sys.executable,
-            "generate.py",
+            str(BASE_DIR / "generate.py"),
             "--config", str(case_config_path),
             "--out", str(dataset_path),
             "--chunk-size", str(args.chunk_size),
