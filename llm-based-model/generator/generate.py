@@ -35,6 +35,7 @@ Each run also produces: dataset_<type>_<mode>_groundtruth.json
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import math
 import os
@@ -56,6 +57,17 @@ BASE_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = BASE_DIR / "configs"
 DATASET_DIR = BASE_DIR / "datasets"
 RUNS_DIR = BASE_DIR / "runs"
+
+# Round-level validation thresholds for iterative regeneration.
+TH_L = 0.10
+TH_RHO = 0.15
+SUPPORT_TOL = 0.05
+NOISE_TOL = 0.05
+ALPHA_RANGE = (1.5, 3.0)
+SKEW_MIN = 1.0
+UNIQUE_RATIO_MIN = 0.85
+MAX_DUP_RATIO_MAX = 0.02
+LEN_VARIETY_MIN = 5
 
 
 # ────────────────────────────────────────────────────────────
@@ -442,6 +454,236 @@ def build_correction_text(
     return "\n".join(lines)
 
 
+def _rel_err(actual: float, target: float) -> float:
+    if target == 0:
+        return 0.0 if actual == 0 else 1.0
+    return abs(actual - target) / abs(target)
+
+
+def _mk_check(name: str, ok: bool, detail: str) -> Dict[str, Any]:
+    return {"name": name, "ok": ok, "detail": detail}
+
+
+def _diversity_metrics(txs: List[List[int]]) -> Dict[str, float]:
+    D = len(txs)
+    if D == 0:
+        return {
+            "unique_ratio": 0.0,
+            "max_dup_count": 0.0,
+            "max_dup_ratio": 0.0,
+            "len_variety": 0.0,
+        }
+    c = Counter(tuple(t) for t in txs)
+    max_dup = max(c.values()) if c else 0
+    lengths = {len(t) for t in txs}
+    return {
+        "unique_ratio": len(c) / D,
+        "max_dup_count": float(max_dup),
+        "max_dup_ratio": max_dup / D,
+        "len_variety": float(len(lengths)),
+    }
+
+
+def validate_round_fim(
+    cfg: Dict[str, Any],
+    stats: Dict[str, Any],
+    txs: List[List[int]],
+    patterns: List[List[int]],
+    tgt_supports: List[float],
+) -> Dict[str, Any]:
+    D_req = int(cfg["num_transactions"])
+    L_req = float(cfg["avg_length"])
+    rho_req = float(cfg["density"])
+    noise_req = float(cfg.get("noise_ratio", 0.0))
+
+    checks: List[Dict[str, Any]] = []
+    checks.append(
+        _mk_check("D", stats.get("D", 0) == D_req, f"actual={stats.get('D', 0)} target={D_req}")
+    )
+
+    l_err = _rel_err(float(stats.get("avg_len", 0.0)), L_req)
+    checks.append(
+        _mk_check(
+            "avg_length",
+            l_err <= TH_L,
+            f"actual={stats.get('avg_len', 0.0):.4f} target={L_req:.4f} rel_err={l_err:.4f}",
+        )
+    )
+
+    rho_err = _rel_err(float(stats.get("density", 0.0)), rho_req)
+    checks.append(
+        _mk_check(
+            "density",
+            rho_err <= TH_RHO,
+            f"actual={stats.get('density', 0.0):.6f} target={rho_req:.6f} rel_err={rho_err:.4f}",
+        )
+    )
+
+    sk = float(stats.get("skewness", 0.0))
+    checks.append(
+        _mk_check("skewness", sk >= SKEW_MIN, f"actual={sk:.4f} min={SKEW_MIN:.2f}")
+    )
+
+    alpha = float(stats.get("alpha", float("nan")))
+    alpha_ok = (not math.isnan(alpha)) and (ALPHA_RANGE[0] <= alpha <= ALPHA_RANGE[1])
+    checks.append(
+        _mk_check(
+            "tail_alpha",
+            alpha_ok,
+            f"actual={alpha if not math.isnan(alpha) else 'nan'} target_range=[{ALPHA_RANGE[0]:.1f},{ALPHA_RANGE[1]:.1f}]",
+        )
+    )
+
+    pat_sups = stats.get("pattern_supports", [])
+    for i, (pat, tgt) in enumerate(zip(patterns, tgt_supports)):
+        act = float(pat_sups[i]) if i < len(pat_sups) else 0.0
+        ok = abs(act - float(tgt)) <= SUPPORT_TOL
+        checks.append(
+            _mk_check(
+                f"pattern_support_{pat}",
+                ok,
+                f"actual={act:.4f} target={float(tgt):.4f} abs_err={abs(act - float(tgt)):.4f} tol={SUPPORT_TOL:.2f}",
+            )
+        )
+
+    noise = float(stats.get("noise_ratio", 0.0))
+    checks.append(
+        _mk_check(
+            "noise_ratio",
+            abs(noise - noise_req) <= NOISE_TOL,
+            f"actual={noise:.4f} target={noise_req:.4f} abs_err={abs(noise - noise_req):.4f} tol={NOISE_TOL:.2f}",
+        )
+    )
+
+    dvm = _diversity_metrics(txs)
+    checks.append(
+        _mk_check(
+            "unique_ratio",
+            float(dvm["unique_ratio"]) >= UNIQUE_RATIO_MIN,
+            f"actual={dvm['unique_ratio']:.4f} min={UNIQUE_RATIO_MIN:.2f}",
+        )
+    )
+    checks.append(
+        _mk_check(
+            "max_duplicate_ratio",
+            float(dvm["max_dup_ratio"]) <= MAX_DUP_RATIO_MAX,
+            f"actual={dvm['max_dup_ratio']:.4f} max={MAX_DUP_RATIO_MAX:.2f} max_dup_count={int(dvm['max_dup_count'])}",
+        )
+    )
+    checks.append(
+        _mk_check(
+            "length_variety",
+            float(dvm["len_variety"]) >= LEN_VARIETY_MIN,
+            f"actual={int(dvm['len_variety'])} min={LEN_VARIETY_MIN}",
+        )
+    )
+
+    return {"passed": all(c["ok"] for c in checks), "checks": checks}
+
+
+def validate_round_huim(
+    cfg: Dict[str, Any],
+    stats: Dict[str, Any],
+    txs: List[List[int]],
+) -> Dict[str, Any]:
+    D_req = int(cfg["num_transactions"])
+    L_req = float(cfg["avg_length"])
+    rho_req = float(cfg["density"])
+    noise_req = float(cfg.get("noise_ratio", 0.0))
+
+    checks: List[Dict[str, Any]] = []
+    checks.append(
+        _mk_check("D", stats.get("D", 0) == D_req, f"actual={stats.get('D', 0)} target={D_req}")
+    )
+
+    l_err = _rel_err(float(stats.get("avg_len", 0.0)), L_req)
+    checks.append(
+        _mk_check(
+            "avg_length",
+            l_err <= TH_L,
+            f"actual={stats.get('avg_len', 0.0):.4f} target={L_req:.4f} rel_err={l_err:.4f}",
+        )
+    )
+
+    rho_err = _rel_err(float(stats.get("density", 0.0)), rho_req)
+    checks.append(
+        _mk_check(
+            "density",
+            rho_err <= TH_RHO,
+            f"actual={stats.get('density', 0.0):.6f} target={rho_req:.6f} rel_err={rho_err:.4f}",
+        )
+    )
+
+    sk = float(stats.get("skewness", 0.0))
+    checks.append(
+        _mk_check("skewness", sk >= SKEW_MIN, f"actual={sk:.4f} min={SKEW_MIN:.2f}")
+    )
+
+    alpha = float(stats.get("alpha", float("nan")))
+    alpha_ok = (not math.isnan(alpha)) and (ALPHA_RANGE[0] <= alpha <= ALPHA_RANGE[1])
+    checks.append(
+        _mk_check(
+            "tail_alpha",
+            alpha_ok,
+            f"actual={alpha if not math.isnan(alpha) else 'nan'} target_range=[{ALPHA_RANGE[0]:.1f},{ALPHA_RANGE[1]:.1f}]",
+        )
+    )
+
+    noise = float(stats.get("noise_ratio", 0.0))
+    checks.append(
+        _mk_check(
+            "noise_ratio",
+            abs(noise - noise_req) <= NOISE_TOL,
+            f"actual={noise:.4f} target={noise_req:.4f} abs_err={abs(noise - noise_req):.4f} tol={NOISE_TOL:.2f}",
+        )
+    )
+
+    dvm = _diversity_metrics(txs)
+    checks.append(
+        _mk_check(
+            "unique_ratio",
+            float(dvm["unique_ratio"]) >= UNIQUE_RATIO_MIN,
+            f"actual={dvm['unique_ratio']:.4f} min={UNIQUE_RATIO_MIN:.2f}",
+        )
+    )
+    checks.append(
+        _mk_check(
+            "max_duplicate_ratio",
+            float(dvm["max_dup_ratio"]) <= MAX_DUP_RATIO_MAX,
+            f"actual={dvm['max_dup_ratio']:.4f} max={MAX_DUP_RATIO_MAX:.2f} max_dup_count={int(dvm['max_dup_count'])}",
+        )
+    )
+    checks.append(
+        _mk_check(
+            "length_variety",
+            float(dvm["len_variety"]) >= LEN_VARIETY_MIN,
+            f"actual={int(dvm['len_variety'])} min={LEN_VARIETY_MIN}",
+        )
+    )
+
+    return {"passed": all(c["ok"] for c in checks), "checks": checks}
+
+
+def build_validation_feedback(report: Dict[str, Any], round_idx: int, max_rounds: int) -> str:
+    failed = [c for c in report.get("checks", []) if not c.get("ok", False)]
+    if not failed:
+        return ""
+
+    lines = [
+        "\n\nITERATIVE VALIDATION FEEDBACK (strictly follow):",
+        f"- Previous full-dataset round {round_idx}/{max_rounds} FAILED validation.",
+        "- You must regenerate the COMPLETE dataset from scratch in this call.",
+        "- Do not continue or append previous output. Produce exactly the requested number of lines.",
+        "- Failed checks:",
+    ]
+    for c in failed:
+        lines.append(f"  - {c['name']}: {c['detail']}")
+    lines.append("- RAW_FAILED_CHECKS_JSON:")
+    lines.append(json.dumps(failed, ensure_ascii=False))
+    lines.append("- Keep SPMF format only, no commentary.")
+    return "\n".join(lines)
+
+
 # ────────────────────────────────────────────────────────────
 # Prompt builders — FIM
 # ────────────────────────────────────────────────────────────
@@ -490,19 +732,31 @@ def build_prompt_fim(
     c1 = int(round(s1 * D_total))
     c2 = int(round(s2 * D_total))
     noise_cnt = int(round(noise_ratio * D_total))
+    lmin = max(2, int(L) - 4)
+    lmax = min(I_total, int(L) + 4)
+
+    diversity_rules = (
+        "- Diversity hard constraints (must satisfy all):\n"
+        f"- At least {int(UNIQUE_RATIO_MIN * 100)}% of all transactions must be unique lines.\n"
+        "- No single identical transaction line may appear more than 2 times.\n"
+        f"- Use at least {LEN_VARIETY_MIN} distinct transaction lengths.\n"
+        f"- Most lengths should stay in [{lmin}, {lmax}] around target length {L}.\n"
+        "- Do NOT output deterministic alternation patterns (for example odd/even templates).\n"
+    )
 
     # ---- User message ----
     if mode == "minimal":
         u = (
             "- Generate a synthetic transactional dataset.\n"
             "- Numeric Parameters: "
-            f"For this batch, you must generate exactly {need} NEW transactions. The full dataset target is {D_total} transactions. "
+            f"You must generate exactly {need} transactions in one pass. The full dataset target is {D_total} transactions. "
             f"The vocabulary consists of integer item IDs from 1 to {I_total}. "
             f"The average transaction length must be {L} items. The global density is {rho:.2f}. "
             f"{int(round(noise_ratio * 100))}% of the transactions must be noise (containing no planted patterns).\n"
             "- Ground-truth Patterns: embed the following patterns:\n"
             f"- Itemset {p1} must appear in exactly {int(round(s1 * 100))}% of the transactions ({c1} transactions).\n"
             f"- Itemset {p2} must appear in exactly {int(round(s2 * 100))}% of the transactions ({c2} transactions).\n"
+            f"{diversity_rules}"
             "- Output Format: You must use the SPMF format exactly. Output only integer item IDs separated by spaces. "
             "Output exactly one transaction per line. Do not output any other text.\n"
         )
@@ -510,7 +764,8 @@ def build_prompt_fim(
         ctx = pc.get("context", "")
         u = (
             f"{ctx}\n\n"
-            f"Current batch request: output exactly {need} NEW transactions for this batch while keeping the final dataset aligned with the global targets above.\n"
+            f"Current request: output exactly {need} transactions as one complete dataset while keeping global targets aligned.\n"
+            f"{diversity_rules}"
             "Use strict SPMF format only (space-separated integer IDs, one transaction per line, no extra text).\n"
         )
     elif mode == "fewshot":
@@ -523,17 +778,19 @@ def build_prompt_fim(
             "Ground-truth patterns:\n"
             f"- Embed {p1} with {s1:.2f} support;\n"
             f"- Embed {p2} with {s2:.2f} support;\n"
+            f"{diversity_rules}"
             "Output Format: SPMF format exactly (space-separated integers, one line per transaction).\n"
             "Examples of valid SPMF output lines:\n"
             f"{ex_block}\n"
-            f"Now, output exactly {need} NEW transactions for this batch.\n"
+            f"Now, output exactly {need} transactions as one complete dataset.\n"
         )
     else:
         # Iterative mode: draft style + measured correction feedback.
         u = (
             f"Generate a synthetic transactional dataset with global targets: {D_total} rows, items 1-{I_total}, "
             f"avg length {L}, density {rho:.2f}, noise ratio {noise_ratio:.2f}, planted patterns {p1}@{s1:.2f} and {p2}@{s2:.2f}.\n"
-            f"For this call, output exactly {need} NEW transactions in SPMF format.\n"
+            f"For this call, output exactly {need} transactions as a COMPLETE dataset candidate in SPMF format.\n"
+            f"{diversity_rules}"
         )
         if correction:
             u += correction + "\n"
@@ -570,6 +827,8 @@ def build_prompt_huim(
     """
     pc = cfg.get("prompt_config", {})
     qmin, qmax = int(qrange[0]), int(qrange[1])
+    lmin = max(2, int(L) - 4)
+    lmax = min(I, int(L) + 4)
 
     # ---- System message ----
     if mode == "narrative":
@@ -611,6 +870,11 @@ def build_prompt_huim(
     u += f"- Global density: rho = {rho:.4f}\n"
     u += f"- Item frequency distribution: power-law (a few items very frequent, most rare)\n"
     u += f"- Transaction length distribution: right-skewed (skewness > 1)\n"
+    u += f"- At least {int(UNIQUE_RATIO_MIN * 100)}% of lines must be unique\n"
+    u += "- No single identical line may appear more than 2 times\n"
+    u += f"- Use at least {LEN_VARIETY_MIN} distinct transaction lengths\n"
+    u += f"- Most lengths should be in [{lmin}, {lmax}]\n"
+    u += "- Do NOT use deterministic alternation templates\n"
     u += f"- Per-item quantity q in [{qmin}, {qmax}], max {max_q}\n"
     u += f"- Per-item utility = q * profit(item)\n\n"
 
@@ -793,49 +1057,39 @@ def generate_fim(
     patterns = [p["itemset"] for p in gt]
     tgt_supports = [float(p.get("target_support", 0.0)) for p in gt]
 
-    chunk = max(10, int(args.chunk_size))
     rng = random.Random(args.seed)
-    feedback_interval = int(
-        cfg.get("prompt_config", {}).get("feedback_interval", 3)
-    )
+    calls = 0
+    skipped_dups = 0
+    correction = ""
+    max_rounds = max(1, int(args.iter_max_rounds))
+    round_cap = max(1, min(max_rounds, int(args.max_calls)))
 
     collected: List[List[int]] = []
-    seen_txs: set[Tuple[int, ...]] = set()
-    skipped_dups = 0
-    calls = 0
-    correction = ""
+    best_final: Optional[Dict[str, Any]] = None
 
     progress_bar(0, D_req, prefix=f"[{prompt_mode}] ")
 
-    while len(collected) < D_req:
-        if calls >= args.max_calls:
-            print(f"\n[WARN] max-calls cap ({args.max_calls}) reached.")
-            break
+    def normalize_once(raw_txs: List[List[int]]) -> Tuple[List[List[int]], int]:
+        local_skipped = 0
+        if not args.dedup:
+            return raw_txs[:D_req], local_skipped
+        seen_txs: set[Tuple[int, ...]] = set()
+        out_txs: List[List[int]] = []
+        for t in raw_txs:
+            key = tuple(t)
+            if key in seen_txs:
+                local_skipped += 1
+                continue
+            seen_txs.add(key)
+            out_txs.append(t)
+            if len(out_txs) >= D_req:
+                break
+        return out_txs, local_skipped
 
-        need = min(chunk, D_req - len(collected))
-
-        # Iterative feedback: compute corrections every N calls
-        if (
-            prompt_mode == "iterative"
-            and collected
-            and calls > 0
-            and calls % feedback_interval == 0
-        ):
-            stats = compute_stats_fim(
-                collected, I_req, patterns, tgt_supports, noise_ratio
-            )
-            correction = build_correction_text(
-                stats, L_req, rho_req, patterns, tgt_supports, noise_ratio
-            )
-            n_corr = correction.count("- ")
-            if n_corr > 0:
-                print(
-                    f"\n  [iterative] {n_corr} correction(s) at call #{calls + 1}"
-                )
-
+    if prompt_mode != "iterative":
         msgs = build_prompt_fim(
             mode=prompt_mode,
-            need=need,
+            need=D_req,
             I=I_req,
             L=L_req,
             rho=rho_req,
@@ -844,31 +1098,75 @@ def generate_fim(
             noise_ratio=noise_ratio,
             seed=rng.randint(1, 10**9),
             cfg=cfg,
-            correction=correction if prompt_mode == "iterative" else "",
+            correction="",
         )
-
         text = client.chat(
             msgs, temperature=args.temperature, max_tokens=args.max_tokens
         )
         txs = parse_fim_text(text, I_req)
-
-        if txs:
-            for t in txs:
-                if args.dedup:
-                    key = tuple(t)
-                    if key in seen_txs:
-                        skipped_dups += 1
-                        continue
-                    seen_txs.add(key)
-                collected.append(t)
-                if len(collected) >= D_req:
-                    break
-
-        calls += 1
+        collected, skipped_dups = normalize_once(txs)
+        calls = 1
         progress_bar(len(collected), D_req, prefix=f"[{prompt_mode}] ")
-        time.sleep(args.sleep)
+        if len(collected) != D_req:
+            print(
+                f"[WARN] one-shot generation returned {len(collected)} valid transaction(s), expected {D_req}."
+            )
+        best_final = compute_stats_fim(
+            collected, I_req, patterns, tgt_supports, noise_ratio
+        )
+    else:
+        for rd in range(1, round_cap + 1):
+            print(f"\n[iterative] full regeneration round {rd}/{round_cap}")
+            msgs = build_prompt_fim(
+                mode=prompt_mode,
+                need=D_req,
+                I=I_req,
+                L=L_req,
+                rho=rho_req,
+                patterns=patterns,
+                tgt_supports=tgt_supports,
+                noise_ratio=noise_ratio,
+                seed=rng.randint(1, 10**9),
+                cfg=cfg,
+                correction=correction,
+            )
+            text = client.chat(
+                msgs, temperature=args.temperature, max_tokens=args.max_tokens
+            )
+            calls += 1
 
-    collected = collected[:D_req]
+            txs = parse_fim_text(text, I_req)
+            cand, local_skipped = normalize_once(txs)
+            skipped_dups += local_skipped
+            cand = cand[:D_req]
+            stats = compute_stats_fim(
+                cand, I_req, patterns, tgt_supports, noise_ratio
+            )
+            report = validate_round_fim(cfg, stats, cand, patterns, tgt_supports)
+            failed = [c for c in report["checks"] if not c["ok"]]
+            print(
+                f"[iterative] validation: {'PASS' if report['passed'] else 'FAIL'}"
+                f" ({len(failed)} failed check(s))"
+            )
+            progress_bar(len(cand), D_req, prefix=f"[{prompt_mode}] ")
+
+            collected = cand
+            best_final = stats
+            if report["passed"]:
+                break
+
+            correction = build_validation_feedback(report, rd, round_cap)
+            time.sleep(args.sleep)
+
+        if best_final is None:
+            best_final = compute_stats_fim(
+                collected, I_req, patterns, tgt_supports, noise_ratio
+            )
+        final_report = validate_round_fim(cfg, best_final, collected, patterns, tgt_supports)
+        if not final_report["passed"]:
+            print(
+                f"[WARN] iterative mode reached round cap ({round_cap}) without passing validation."
+            )
 
     # Output
     out = resolve_output_path(args.out, "fim", prompt_mode)
@@ -878,7 +1176,7 @@ def generate_fim(
         print(f"[INFO] Dedup enabled: skipped {skipped_dups} duplicate line(s).")
 
     # Ground truth JSON
-    final = compute_stats_fim(
+    final = best_final or compute_stats_fim(
         collected, I_req, patterns, tgt_supports, noise_ratio
     )
     gt_data = {
@@ -936,11 +1234,7 @@ def generate_huim(
     huis = hu.get("ground_truth_huis", [])
     patterns = [h["itemset"] for h in huis]
 
-    chunk = max(10, int(args.chunk_size))
     rng = random.Random(args.seed)
-    feedback_interval = int(
-        cfg.get("prompt_config", {}).get("feedback_interval", 3)
-    )
 
     # 1) Generate profit table (shared across all prompt modes)
     pmin, pmax = int(prange[0]), int(prange[1])
@@ -962,49 +1256,22 @@ def generate_huim(
     write_profits(prof_path, profits)
     print(f"[OK] Profits: {prof_path}")
 
-    # 2) Collect HUIM transactions
+    # 2) Generate full HUIM dataset in one pass (or iterative full-regeneration rounds)
     col_items: List[List[int]] = []
     col_tu: List[int] = []
     col_utils: List[List[int]] = []
     calls = 0
     correction = ""
+    max_rounds = max(1, int(args.iter_max_rounds))
+    round_cap = max(1, min(max_rounds, int(args.max_calls)))
+    best_final: Optional[Dict[str, Any]] = None
 
     progress_bar(0, D_req, prefix=f"[{prompt_mode}] ")
 
-    while len(col_items) < D_req:
-        if calls >= args.max_calls:
-            print(f"\n[WARN] max-calls cap ({args.max_calls}) reached.")
-            break
-
-        need = min(chunk, D_req - len(col_items))
-
-        # Iterative feedback
-        if (
-            prompt_mode == "iterative"
-            and col_items
-            and calls > 0
-            and calls % feedback_interval == 0
-        ):
-            stats = compute_stats_huim(
-                col_items, col_tu, col_utils, I_req, patterns, noise_ratio
-            )
-            correction = build_correction_text(
-                stats,
-                L_req,
-                rho_req,
-                patterns,
-                [0.08] * len(patterns),
-                noise_ratio,
-            )
-            n_corr = correction.count("- ")
-            if n_corr > 0:
-                print(
-                    f"\n  [iterative] {n_corr} correction(s) at call #{calls + 1}"
-                )
-
+    if prompt_mode != "iterative":
         msgs = build_prompt_huim(
             mode=prompt_mode,
-            need=need,
+            need=D_req,
             I=I_req,
             L=L_req,
             rho=rho_req,
@@ -1015,35 +1282,85 @@ def generate_huim(
             noise_ratio=noise_ratio,
             seed=rng.randint(1, 10**9),
             cfg=cfg,
-            correction=correction if prompt_mode == "iterative" else "",
+            correction="",
         )
-
         text = client.chat(
             msgs, temperature=args.temperature, max_tokens=args.max_tokens
         )
+        calls = 1
         items, tus, utils = parse_huim_text(text, I_req)
-
-        if items:
-            for it, tu, ut in zip(items, tus, utils):
-                col_items.append(it)
-                col_tu.append(tu)
-                col_utils.append(ut)
-                if len(col_items) >= D_req:
-                    break
-
-        calls += 1
+        col_items = items[:D_req]
+        col_tu = tus[:D_req]
+        col_utils = utils[:D_req]
         progress_bar(len(col_items), D_req, prefix=f"[{prompt_mode}] ")
-        time.sleep(args.sleep)
+        if len(col_items) != D_req:
+            print(
+                f"[WARN] one-shot generation returned {len(col_items)} valid transaction(s), expected {D_req}."
+            )
+        best_final = compute_stats_huim(
+            col_items, col_tu, col_utils, I_req, patterns, noise_ratio
+        )
+    else:
+        for rd in range(1, round_cap + 1):
+            print(f"\n[iterative] full regeneration round {rd}/{round_cap}")
+            msgs = build_prompt_huim(
+                mode=prompt_mode,
+                need=D_req,
+                I=I_req,
+                L=L_req,
+                rho=rho_req,
+                profits=profits if I_req <= 500 else None,
+                qrange=qrange,
+                max_q=max_q,
+                patterns=patterns,
+                noise_ratio=noise_ratio,
+                seed=rng.randint(1, 10**9),
+                cfg=cfg,
+                correction=correction,
+            )
+            text = client.chat(
+                msgs, temperature=args.temperature, max_tokens=args.max_tokens
+            )
+            calls += 1
 
-    col_items = col_items[:D_req]
-    col_tu = col_tu[:D_req]
-    col_utils = col_utils[:D_req]
+            items, tus, utils = parse_huim_text(text, I_req)
+            cand_items = items[:D_req]
+            cand_tu = tus[:D_req]
+            cand_utils = utils[:D_req]
+            stats = compute_stats_huim(
+                cand_items, cand_tu, cand_utils, I_req, patterns, noise_ratio
+            )
+            report = validate_round_huim(cfg, stats, cand_items)
+            failed = [c for c in report["checks"] if not c["ok"]]
+            print(
+                f"[iterative] validation: {'PASS' if report['passed'] else 'FAIL'}"
+                f" ({len(failed)} failed check(s))"
+            )
+            progress_bar(len(cand_items), D_req, prefix=f"[{prompt_mode}] ")
+
+            col_items, col_tu, col_utils = cand_items, cand_tu, cand_utils
+            best_final = stats
+            if report["passed"]:
+                break
+
+            correction = build_validation_feedback(report, rd, round_cap)
+            time.sleep(args.sleep)
+
+        if best_final is None:
+            best_final = compute_stats_huim(
+                col_items, col_tu, col_utils, I_req, patterns, noise_ratio
+            )
+        final_report = validate_round_huim(cfg, best_final, col_items)
+        if not final_report["passed"]:
+            print(
+                f"[WARN] iterative mode reached round cap ({round_cap}) without passing validation."
+            )
 
     write_huim(out, col_items, col_tu, col_utils)
     print(f"[OK] Dataset: {out}  (txs={len(col_items)}, calls={calls})")
 
     # Ground truth JSON
-    final = compute_stats_huim(
+    final = best_final or compute_stats_huim(
         col_items, col_tu, col_utils, I_req, patterns, noise_ratio
     )
     gt_data = {
@@ -1100,19 +1417,19 @@ def main() -> None:
     ap.add_argument("--base-url", default="https://api.deepseek.com")
     ap.add_argument("--model", default="deepseek-chat")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument(
-        "--chunk-size",
-        type=int,
-        default=50,
-        help="Requested lines per LLM call (default: 50)",
-    )
     ap.add_argument("--max-tokens", type=int, default=8000)
-    ap.add_argument("--temperature", type=float, default=0.25)
+    ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument(
         "--sleep", type=float, default=0.3, help="Sleep between API calls (s)"
     )
     ap.add_argument(
         "--max-calls", type=int, default=200, help="Safety cap on API calls"
+    )
+    ap.add_argument(
+        "--iter-max-rounds",
+        type=int,
+        default=5,
+        help="Iterative mode: max full regeneration rounds (default: 5)",
     )
     ap.add_argument(
         "--dedup",

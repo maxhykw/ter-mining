@@ -113,7 +113,6 @@ def main() -> None:
     ap.add_argument("--param", required=True, help="Parameter name to vary (use dot notation for nested, e.g., huim.max_quantity)")
     ap.add_argument("--values", nargs="+", required=True, help="Parameter values to test")
     ap.add_argument("--outdir", default="", help="Output directory for OFAT series (default: ./runs/ofat/<config>_<param>)")
-    ap.add_argument("--chunk-size", type=int, default=80, help="Chunk size for generation (default: 80)")
     ap.add_argument("--max-tokens", type=int, default=6500, help="Max tokens per LLM call (default: 6500)")
     ap.add_argument("--dataset-name", default="dataset.dat", help="Dataset filename (default: dataset.dat)")
     args = ap.parse_args()
@@ -190,7 +189,6 @@ def main() -> None:
             str(BASE_DIR / "generate.py"),
             "--config", str(case_config_path),
             "--out", str(dataset_path),
-            "--chunk-size", str(args.chunk_size),
             "--max-tokens", str(args.max_tokens),
         ]
 
