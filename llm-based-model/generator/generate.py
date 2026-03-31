@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from datetime import datetime
 import json
 import math
 import os
@@ -57,6 +58,7 @@ BASE_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = BASE_DIR / "configs"
 DATASET_DIR = BASE_DIR / "datasets"
 RUNS_DIR = BASE_DIR / "runs"
+RAW_LOG_DIR = RUNS_DIR / "raw_responses"
 
 # Round-level validation thresholds for iterative regeneration.
 TH_L = 0.10
@@ -93,13 +95,52 @@ class DeepSeekClient:
         self,
         api_key: str,
         base_url: str = "https://api.deepseek.com",
-        model: str = "deepseek-chat",
+        model: str = "deepseek-reasoner",
         timeout_s: int = 120,
     ):
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout_s = timeout_s
+        self.raw_log_path: Optional[Path] = None
+        self._raw_call_index = 0
+
+    def enable_raw_logging(self, path: Path) -> None:
+        self.raw_log_path = path
+        self.raw_log_path.parent.mkdir(parents=True, exist_ok=True)
+        header = (
+            "# DeepSeek raw response capture\n"
+            f"# created_at={datetime.now().isoformat(timespec='seconds')}\n"
+            f"# model={self.model}\n\n"
+        )
+        self.raw_log_path.write_text(header, encoding="utf-8")
+
+    def _append_raw_response(
+        self,
+        tag: str,
+        temperature: float,
+        max_tokens: int,
+        messages: List[Dict[str, str]],
+        content: str,
+    ) -> None:
+        if self.raw_log_path is None:
+            return
+        self._raw_call_index += 1
+        block = [
+            (
+                f"=== CALL {self._raw_call_index} | "
+                f"tag={tag} | ts={datetime.now().isoformat(timespec='seconds')} ==="
+            ),
+            f"[META] temperature={temperature} max_tokens={max_tokens}",
+            "[MESSAGES_JSON]",
+            json.dumps(messages, ensure_ascii=False, indent=2),
+            "[RESPONSE_TEXT]",
+            content,
+            f"=== END CALL {self._raw_call_index} ===",
+            "",
+        ]
+        with self.raw_log_path.open("a", encoding="utf-8") as f:
+            f.write("\n".join(block))
 
     def chat(
         self,
@@ -107,6 +148,7 @@ class DeepSeekClient:
         temperature: float = 0.2,
         max_tokens: int = 6000,
         max_retries: int = 5,
+        tag: str = "chat",
     ) -> str:
         max_tokens = max(1, min(int(max_tokens), DEEPSEEK_MAX_TOKENS))
         url = f"{self.base_url}/chat/completions"
@@ -129,7 +171,15 @@ class DeepSeekClient:
                     timeout=(30, self.timeout_s),
                 )
                 if r.status_code == 200:
-                    return r.json()["choices"][0]["message"]["content"] or ""
+                    content = r.json()["choices"][0]["message"]["content"] or ""
+                    self._append_raw_response(
+                        tag=tag,
+                        temperature=float(temperature),
+                        max_tokens=max_tokens,
+                        messages=messages,
+                        content=content,
+                    )
+                    return content
                 if r.status_code in (429, 500, 502, 503, 504):
                     last_err = RuntimeError(
                         f"API {r.status_code}: {r.text[:300]}"
@@ -1101,15 +1151,18 @@ def generate_fim(
             correction="",
         )
         text = client.chat(
-            msgs, temperature=args.temperature, max_tokens=args.max_tokens
+            msgs,
+            temperature=args.temperature,
+            max_tokens=args.max_tokens,
+            tag=f"fim-{prompt_mode}-main",
         )
         txs = parse_fim_text(text, I_req)
         collected, skipped_dups = normalize_once(txs)
         calls = 1
         progress_bar(len(collected), D_req, prefix=f"[{prompt_mode}] ")
         if len(collected) != D_req:
-            print(
-                f"[WARN] one-shot generation returned {len(collected)} valid transaction(s), expected {D_req}."
+            raise RuntimeError(
+                f"One-shot generation returned {len(collected)} valid transaction(s), expected {D_req}."
             )
         best_final = compute_stats_fim(
             collected, I_req, patterns, tgt_supports, noise_ratio
@@ -1131,7 +1184,10 @@ def generate_fim(
                 correction=correction,
             )
             text = client.chat(
-                msgs, temperature=args.temperature, max_tokens=args.max_tokens
+                msgs,
+                temperature=args.temperature,
+                max_tokens=args.max_tokens,
+                tag=f"fim-iterative-round-{rd}",
             )
             calls += 1
 
@@ -1167,6 +1223,11 @@ def generate_fim(
             print(
                 f"[WARN] iterative mode reached round cap ({round_cap}) without passing validation."
             )
+
+    if len(collected) != D_req:
+        raise RuntimeError(
+            f"Generated {len(collected)} transaction(s), expected {D_req}."
+        )
 
     # Output
     out = resolve_output_path(args.out, "fim", prompt_mode)
@@ -1242,7 +1303,10 @@ def generate_huim(
     for att in range(1, 9):
         msgs = build_prompt_profits(I_req, prange, rng.randint(1, 10**9))
         text = client.chat(
-            msgs, temperature=0.2, max_tokens=min(2500, args.max_tokens)
+            msgs,
+            temperature=0.2,
+            max_tokens=min(2500, args.max_tokens),
+            tag=f"huim-profits-att-{att}",
         )
         profits = parse_profit_table(text, I_req, pmin, pmax)
         if profits is not None:
@@ -1285,7 +1349,10 @@ def generate_huim(
             correction="",
         )
         text = client.chat(
-            msgs, temperature=args.temperature, max_tokens=args.max_tokens
+            msgs,
+            temperature=args.temperature,
+            max_tokens=args.max_tokens,
+            tag=f"huim-{prompt_mode}-main",
         )
         calls = 1
         items, tus, utils = parse_huim_text(text, I_req)
@@ -1294,8 +1361,8 @@ def generate_huim(
         col_utils = utils[:D_req]
         progress_bar(len(col_items), D_req, prefix=f"[{prompt_mode}] ")
         if len(col_items) != D_req:
-            print(
-                f"[WARN] one-shot generation returned {len(col_items)} valid transaction(s), expected {D_req}."
+            raise RuntimeError(
+                f"One-shot generation returned {len(col_items)} valid transaction(s), expected {D_req}."
             )
         best_final = compute_stats_huim(
             col_items, col_tu, col_utils, I_req, patterns, noise_ratio
@@ -1319,7 +1386,10 @@ def generate_huim(
                 correction=correction,
             )
             text = client.chat(
-                msgs, temperature=args.temperature, max_tokens=args.max_tokens
+                msgs,
+                temperature=args.temperature,
+                max_tokens=args.max_tokens,
+                tag=f"huim-iterative-round-{rd}",
             )
             calls += 1
 
@@ -1355,6 +1425,11 @@ def generate_huim(
             print(
                 f"[WARN] iterative mode reached round cap ({round_cap}) without passing validation."
             )
+
+    if len(col_items) != D_req:
+        raise RuntimeError(
+            f"Generated {len(col_items)} transaction(s), expected {D_req}."
+        )
 
     write_huim(out, col_items, col_tu, col_utils)
     print(f"[OK] Dataset: {out}  (txs={len(col_items)}, calls={calls})")
@@ -1415,10 +1490,18 @@ def main() -> None:
         help="Output path (default: ./datasets/dataset_<type>_<mode>.dat)",
     )
     ap.add_argument("--base-url", default="https://api.deepseek.com")
-    ap.add_argument("--model", default="deepseek-chat")
+    ap.add_argument("--model", default="deepseek-reasoner")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--max-tokens", type=int, default=8000)
     ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument(
+        "--raw-response-file",
+        default="",
+        help=(
+            "Optional raw API response log file. "
+            "Bare filename is saved under ./runs/raw_responses/."
+        ),
+    )
     ap.add_argument(
         "--sleep", type=float, default=0.3, help="Sleep between API calls (s)"
     )
@@ -1453,6 +1536,13 @@ def main() -> None:
     client = DeepSeekClient(
         api_key=api_key, base_url=args.base_url, model=args.model
     )
+
+    if args.raw_response_file:
+        raw_path = Path(args.raw_response_file)
+        if not raw_path.is_absolute() and str(raw_path.parent) in ("", "."):
+            raw_path = RAW_LOG_DIR / raw_path
+        client.enable_raw_logging(raw_path)
+        print(f"[INFO] Raw API capture file: {raw_path}")
 
     print(
         f"[INFO] type={data_type}  prompt={prompt_mode}  "

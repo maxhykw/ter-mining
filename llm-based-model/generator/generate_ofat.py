@@ -45,6 +45,7 @@ from typing import Any, Dict, List
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = BASE_DIR / "configs"
 RUNS_DIR = BASE_DIR / "runs"
+PROMPT_MODES = ("minimal", "narrative", "fewshot", "iterative")
 
 
 def resolve_input_path(raw: str, fallback_dir: Path) -> Path:
@@ -115,6 +116,12 @@ def main() -> None:
     ap.add_argument("--outdir", default="", help="Output directory for OFAT series (default: ./runs/ofat/<config>_<param>)")
     ap.add_argument("--max-tokens", type=int, default=6500, help="Max tokens per LLM call (default: 6500)")
     ap.add_argument("--dataset-name", default="dataset.dat", help="Dataset filename (default: dataset.dat)")
+    ap.add_argument(
+        "--prompt-mode",
+        default="minimal",
+        choices=PROMPT_MODES,
+        help="Prompt strategy to use when invoking generate.py",
+    )
     args = ap.parse_args()
 
     # Load base config
@@ -188,6 +195,7 @@ def main() -> None:
             sys.executable,
             str(BASE_DIR / "generate.py"),
             "--config", str(case_config_path),
+            "--prompt-mode", args.prompt_mode,
             "--out", str(dataset_path),
             "--max-tokens", str(args.max_tokens),
         ]
