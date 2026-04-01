@@ -1,6 +1,7 @@
 {
   "data_type": "fim",
   "prompt_mode": "narrative",
+  "generator": "local_llm_direct_batch",
   "config": {
     "num_transactions": 200,
     "num_items": 30,
@@ -32,10 +33,8 @@
   "measured": {
     "D": 200,
     "I_used": 30,
-    "avg_length": 7.96,
-    "density": 0.265333,
-    "skewness": -6.0225,
-    "alpha": 1.3883,
+    "avg_length": 7.865,
+    "density": 0.262167,
     "pattern_supports": [
       {
         "itemset": [
@@ -44,7 +43,7 @@
           25
         ],
         "target_support": 0.25,
-        "measured_support": 0.32
+        "measured_support": 0.26
       },
       {
         "itemset": [
@@ -52,10 +51,9 @@
           29
         ],
         "target_support": 0.1,
-        "measured_support": 0.255
+        "measured_support": 0.145
       }
-    ],
-    "noise_ratio": 0.46
+    ]
   },
-  "api_calls": 17
+  "api_calls": 0
 }

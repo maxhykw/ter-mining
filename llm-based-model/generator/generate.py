@@ -52,7 +52,6 @@ import requests
 # ────────────────────────────────────────────────────────────
 # Constants
 # ────────────────────────────────────────────────────────────
-DEEPSEEK_MAX_TOKENS = 8192
 PROMPT_MODES = ("minimal", "narrative", "fewshot", "iterative")
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = BASE_DIR / "configs"
@@ -119,7 +118,7 @@ class DeepSeekClient:
         self,
         tag: str,
         temperature: float,
-        max_tokens: int,
+        max_tokens: Optional[int],
         messages: List[Dict[str, str]],
         content: str,
     ) -> None:
@@ -131,7 +130,7 @@ class DeepSeekClient:
                 f"=== CALL {self._raw_call_index} | "
                 f"tag={tag} | ts={datetime.now().isoformat(timespec='seconds')} ==="
             ),
-            f"[META] temperature={temperature} max_tokens={max_tokens}",
+            f"[META] temperature={temperature} max_tokens={max_tokens if max_tokens else 'auto'}",
             "[MESSAGES_JSON]",
             json.dumps(messages, ensure_ascii=False, indent=2),
             "[RESPONSE_TEXT]",
@@ -142,15 +141,70 @@ class DeepSeekClient:
         with self.raw_log_path.open("a", encoding="utf-8") as f:
             f.write("\n".join(block))
 
+    @staticmethod
+    def _flatten_message_field(value: Any) -> str:
+        """Normalize message content fields that may be string/list/dict."""
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value
+        if isinstance(value, list):
+            parts: List[str] = []
+            for part in value:
+                if isinstance(part, str):
+                    parts.append(part)
+                elif isinstance(part, dict):
+                    # OpenAI-compatible rich content blocks usually expose text here.
+                    text = part.get("text") or part.get("content")
+                    if isinstance(text, str):
+                        parts.append(text)
+            return "\n".join(x for x in parts if x)
+        if isinstance(value, dict):
+            text = value.get("text") or value.get("content")
+            if isinstance(text, str):
+                return text
+        return str(value)
+
+    def _extract_message_text(self, response_json: Dict[str, Any]) -> str:
+        """Extract assistant text across model variants.
+
+        Some reasoning models may keep final answer in `reasoning_content`
+        while `content` is empty.
+        """
+        choices = response_json.get("choices") or []
+        if not choices:
+            return ""
+        msg = choices[0].get("message") or {}
+        content = self._flatten_message_field(msg.get("content"))
+        if content.strip():
+            return content
+        reasoning = self._flatten_message_field(msg.get("reasoning_content"))
+        return reasoning
+
+    @staticmethod
+    def _looks_like_dataset_output(text: str) -> bool:
+        """Heuristic check: contains at least one valid FIM/HUIM-looking line."""
+        for raw in text.splitlines():
+            ln = raw.strip()
+            if not ln:
+                continue
+            if re.match(r"^\d+(?:\s+\d+)*$", ln):
+                return True
+            if re.match(r"^\d+(?:\s+\d+)*\s*:\s*\d+\s*:\s*\d+(?:\s+\d+)*$", ln):
+                return True
+        return False
+
     def chat(
         self,
         messages: List[Dict[str, str]],
         temperature: float = 0.2,
-        max_tokens: int = 6000,
+        max_tokens: Optional[int] = None,
         max_retries: int = 5,
         tag: str = "chat",
     ) -> str:
-        max_tokens = max(1, min(int(max_tokens), DEEPSEEK_MAX_TOKENS))
+        max_tokens_eff: Optional[int] = None
+        if max_tokens is not None and int(max_tokens) > 0:
+            max_tokens_eff = int(max_tokens)
         url = f"{self.base_url}/chat/completions"
         headers = {
             "Content-Type": "application/json",
@@ -161,8 +215,9 @@ class DeepSeekClient:
             "messages": messages,
             "stream": False,
             "temperature": float(temperature),
-            "max_tokens": max_tokens,
         }
+        if max_tokens_eff is not None:
+            payload["max_tokens"] = max_tokens_eff
         last_err: Optional[Exception] = None
         for attempt in range(1, max_retries + 1):
             try:
@@ -171,11 +226,54 @@ class DeepSeekClient:
                     timeout=(30, self.timeout_s),
                 )
                 if r.status_code == 200:
-                    content = r.json()["choices"][0]["message"]["content"] or ""
+                    data = r.json()
+                    content = self._extract_message_text(data)
+
+                    # Compatibility path for reasoning models that return analysis
+                    # instead of the final dataset text in `content`.
+                    if (
+                        self.model == "deepseek-reasoner"
+                        and not self._looks_like_dataset_output(content)
+                    ):
+                        fb_messages = list(messages) + [
+                            {
+                                "role": "user",
+                                "content": (
+                                    "Now output ONLY the final dataset lines in the "
+                                    "required SPMF format. No explanation, no headings, "
+                                    "no markdown, no reasoning."
+                                ),
+                            }
+                        ]
+                        fb_payload = {
+                            "model": "deepseek-chat",
+                            "messages": fb_messages,
+                            "stream": False,
+                            "temperature": min(float(temperature), 0.3),
+                        }
+                        if max_tokens_eff is not None:
+                            fb_payload["max_tokens"] = max_tokens_eff
+                        fb = requests.post(
+                            url, headers=headers, json=fb_payload,
+                            timeout=(30, self.timeout_s),
+                        )
+                        if fb.status_code == 200:
+                            fb_data = fb.json()
+                            fb_content = self._extract_message_text(fb_data)
+                            self._append_raw_response(
+                                tag=f"{tag}-fallback-chat",
+                                temperature=min(float(temperature), 0.3),
+                                max_tokens=max_tokens_eff,
+                                messages=fb_messages,
+                                content=fb_content,
+                            )
+                            if self._looks_like_dataset_output(fb_content):
+                                content = fb_content
+
                     self._append_raw_response(
                         tag=tag,
                         temperature=float(temperature),
-                        max_tokens=max_tokens,
+                        max_tokens=max_tokens_eff,
                         messages=messages,
                         content=content,
                     )
@@ -765,12 +863,14 @@ def build_prompt_fim(
         sys_msg = (
             "You are a realistic data simulator for retail transaction analysis. "
             "You output ONLY transactional data lines in SPMF format. "
-            "No explanations, no headers, no code fences."
+            "No explanations, no headers, no code fences. "
+            "Do not output reasoning. Start directly with transaction lines."
         )
     else:
         sys_msg = (
             "You output ONLY transactional data lines in SPMF format. "
-            "No explanations. No headers. No code fences."
+            "No explanations. No headers. No code fences. "
+            "Do not output reasoning. Start directly with transaction lines."
         )
 
     D_total = int(cfg.get("num_transactions", need))
@@ -802,11 +902,12 @@ def build_prompt_fim(
             f"You must generate exactly {need} transactions in one pass. The full dataset target is {D_total} transactions. "
             f"The vocabulary consists of integer item IDs from 1 to {I_total}. "
             f"The average transaction length must be {L} items. The global density is {rho:.2f}. "
-            f"{int(round(noise_ratio * 100))}% of the transactions must be noise (containing no planted patterns).\n"
+            f"Target noise-like ratio is {int(round(noise_ratio * 100))}% (treat as soft global target, not a hard partition).\n"
             "- Ground-truth Patterns: embed the following patterns:\n"
             f"- Itemset {p1} must appear in exactly {int(round(s1 * 100))}% of the transactions ({c1} transactions).\n"
             f"- Itemset {p2} must appear in exactly {int(round(s2 * 100))}% of the transactions ({c2} transactions).\n"
             f"{diversity_rules}"
+            "- If any numeric targets are slightly inconsistent, prioritize outputting exactly the requested number of valid SPMF lines and keep targets as close as possible.\n"
             "- Output Format: You must use the SPMF format exactly. Output only integer item IDs separated by spaces. "
             "Output exactly one transaction per line. Do not output any other text.\n"
         )
@@ -829,6 +930,7 @@ def build_prompt_fim(
             f"- Embed {p1} with {s1:.2f} support;\n"
             f"- Embed {p2} with {s2:.2f} support;\n"
             f"{diversity_rules}"
+            "If numeric targets conflict, still output exactly the requested number of valid SPMF lines and keep targets as close as possible.\n"
             "Output Format: SPMF format exactly (space-separated integers, one line per transaction).\n"
             "Examples of valid SPMF output lines:\n"
             f"{ex_block}\n"
@@ -841,6 +943,7 @@ def build_prompt_fim(
             f"avg length {L}, density {rho:.2f}, noise ratio {noise_ratio:.2f}, planted patterns {p1}@{s1:.2f} and {p2}@{s2:.2f}.\n"
             f"For this call, output exactly {need} transactions as a COMPLETE dataset candidate in SPMF format.\n"
             f"{diversity_rules}"
+            "If targets conflict, prioritize exact line count and strict SPMF syntax, then minimize metric deviation.\n"
         )
         if correction:
             u += correction + "\n"
@@ -885,12 +988,14 @@ def build_prompt_huim(
         sys_msg = (
             "You are a realistic data simulator for transactional utility analysis. "
             "You output ONLY HUIM dataset lines in SPMF format. "
-            "No explanations, no headers, no code fences."
+            "No explanations, no headers, no code fences. "
+            "Do not output reasoning. Start directly with HUIM lines."
         )
     else:
         sys_msg = (
             "You output ONLY HUIM dataset lines in SPMF format. "
-            "No explanations. No headers. No code fences."
+            "No explanations. No headers. No code fences. "
+            "Do not output reasoning. Start directly with HUIM lines."
         )
 
     # ---- User message ----
@@ -927,6 +1032,7 @@ def build_prompt_huim(
     u += "- Do NOT use deterministic alternation templates\n"
     u += f"- Per-item quantity q in [{qmin}, {qmax}], max {max_q}\n"
     u += f"- Per-item utility = q * profit(item)\n\n"
+    u += "- If numeric targets conflict, prioritize exact line count and strict HUIM SPMF syntax, then keep metrics close to targets.\n\n"
 
     # Output format
     u += "OUTPUT FORMAT (SPMF HUIM):\n"
@@ -951,7 +1057,7 @@ def build_prompt_huim(
         noise_cnt = int(round(noise_ratio * need))
         u += (
             f"- Noise ratio: {noise_ratio:.2f}"
-            f" ({noise_cnt} transactions should contain NONE of the above patterns)\n\n"
+            f" (soft target: around {noise_cnt} lines should avoid all listed patterns)\n\n"
         )
 
     # Iterative: statistical corrections
@@ -1137,32 +1243,55 @@ def generate_fim(
         return out_txs, local_skipped
 
     if prompt_mode != "iterative":
-        msgs = build_prompt_fim(
-            mode=prompt_mode,
-            need=D_req,
-            I=I_req,
-            L=L_req,
-            rho=rho_req,
-            patterns=patterns,
-            tgt_supports=tgt_supports,
-            noise_ratio=noise_ratio,
-            seed=rng.randint(1, 10**9),
-            cfg=cfg,
-            correction="",
-        )
-        text = client.chat(
-            msgs,
-            temperature=args.temperature,
-            max_tokens=args.max_tokens,
-            tag=f"fim-{prompt_mode}-main",
-        )
-        txs = parse_fim_text(text, I_req)
-        collected, skipped_dups = normalize_once(txs)
-        calls = 1
-        progress_bar(len(collected), D_req, prefix=f"[{prompt_mode}] ")
+        seen_global: set[Tuple[int, ...]] = set()
+        attempt_cap = max(1, int(args.max_calls))
+        while len(collected) < D_req and calls < attempt_cap:
+            need_now = D_req - len(collected)
+            msgs = build_prompt_fim(
+                mode=prompt_mode,
+                need=need_now,
+                I=I_req,
+                L=L_req,
+                rho=rho_req,
+                patterns=patterns,
+                tgt_supports=tgt_supports,
+                noise_ratio=noise_ratio,
+                seed=rng.randint(1, 10**9),
+                cfg=cfg,
+                correction="",
+            )
+            text = client.chat(
+                msgs,
+                temperature=args.temperature,
+                max_tokens=args.max_tokens,
+                tag=f"fim-{prompt_mode}-main-{calls + 1}",
+            )
+            calls += 1
+            txs = parse_fim_text(text, I_req)
+
+            if args.dedup:
+                for t in txs:
+                    key = tuple(t)
+                    if key in seen_global:
+                        skipped_dups += 1
+                        continue
+                    seen_global.add(key)
+                    collected.append(t)
+                    if len(collected) >= D_req:
+                        break
+            else:
+                collected.extend(txs)
+                if len(collected) > D_req:
+                    collected = collected[:D_req]
+
+            progress_bar(len(collected), D_req, prefix=f"[{prompt_mode}] ")
+            if len(collected) >= D_req:
+                break
+            time.sleep(args.sleep)
+
         if len(collected) != D_req:
             raise RuntimeError(
-                f"One-shot generation returned {len(collected)} valid transaction(s), expected {D_req}."
+                f"Generation returned {len(collected)} valid transaction(s), expected {D_req} after {calls} call(s)."
             )
         best_final = compute_stats_fim(
             collected, I_req, patterns, tgt_supports, noise_ratio
@@ -1333,36 +1462,47 @@ def generate_huim(
     progress_bar(0, D_req, prefix=f"[{prompt_mode}] ")
 
     if prompt_mode != "iterative":
-        msgs = build_prompt_huim(
-            mode=prompt_mode,
-            need=D_req,
-            I=I_req,
-            L=L_req,
-            rho=rho_req,
-            profits=profits if I_req <= 500 else None,
-            qrange=qrange,
-            max_q=max_q,
-            patterns=patterns,
-            noise_ratio=noise_ratio,
-            seed=rng.randint(1, 10**9),
-            cfg=cfg,
-            correction="",
-        )
-        text = client.chat(
-            msgs,
-            temperature=args.temperature,
-            max_tokens=args.max_tokens,
-            tag=f"huim-{prompt_mode}-main",
-        )
-        calls = 1
-        items, tus, utils = parse_huim_text(text, I_req)
-        col_items = items[:D_req]
-        col_tu = tus[:D_req]
-        col_utils = utils[:D_req]
-        progress_bar(len(col_items), D_req, prefix=f"[{prompt_mode}] ")
+        attempt_cap = max(1, int(args.max_calls))
+        while len(col_items) < D_req and calls < attempt_cap:
+            need_now = D_req - len(col_items)
+            msgs = build_prompt_huim(
+                mode=prompt_mode,
+                need=need_now,
+                I=I_req,
+                L=L_req,
+                rho=rho_req,
+                profits=profits if I_req <= 500 else None,
+                qrange=qrange,
+                max_q=max_q,
+                patterns=patterns,
+                noise_ratio=noise_ratio,
+                seed=rng.randint(1, 10**9),
+                cfg=cfg,
+                correction="",
+            )
+            text = client.chat(
+                msgs,
+                temperature=args.temperature,
+                max_tokens=args.max_tokens,
+                tag=f"huim-{prompt_mode}-main-{calls + 1}",
+            )
+            calls += 1
+            items, tus, utils = parse_huim_text(text, I_req)
+            col_items.extend(items)
+            col_tu.extend(tus)
+            col_utils.extend(utils)
+            if len(col_items) > D_req:
+                col_items = col_items[:D_req]
+                col_tu = col_tu[:D_req]
+                col_utils = col_utils[:D_req]
+            progress_bar(len(col_items), D_req, prefix=f"[{prompt_mode}] ")
+            if len(col_items) >= D_req:
+                break
+            time.sleep(args.sleep)
+
         if len(col_items) != D_req:
             raise RuntimeError(
-                f"One-shot generation returned {len(col_items)} valid transaction(s), expected {D_req}."
+                f"Generation returned {len(col_items)} valid transaction(s), expected {D_req} after {calls} call(s)."
             )
         best_final = compute_stats_huim(
             col_items, col_tu, col_utils, I_req, patterns, noise_ratio
@@ -1492,7 +1632,12 @@ def main() -> None:
     ap.add_argument("--base-url", default="https://api.deepseek.com")
     ap.add_argument("--model", default="deepseek-reasoner")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--max-tokens", type=int, default=8000)
+    ap.add_argument(
+        "--max-tokens",
+        type=int,
+        default=0,
+        help="Max output tokens per API call; use 0 to let the model decide (default: 0)",
+    )
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument(
         "--raw-response-file",

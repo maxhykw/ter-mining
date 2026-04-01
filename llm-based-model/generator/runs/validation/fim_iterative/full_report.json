@@ -12,14 +12,14 @@
       "actual": {
         "D": 200,
         "I": 30,
-        "avg_len": 7.925,
-        "density": 0.26416666666666666
+        "avg_len": 8.04,
+        "density": 0.268
       },
       "rel_error": {
         "D": 0.0,
         "I": 0.0,
-        "avg_len": 0.009375000000000022,
-        "density": 0.01602564102564097
+        "avg_len": 0.004999999999999893,
+        "density": 0.030769230769230795
       },
       "thresholds": {
         "D": 0.01,
@@ -33,11 +33,11 @@
     "2": {
       "mode": "fim",
       "first_dataset": {
-        "alpha": 4.089915136328744,
-        "xmin": 0.315,
-        "skewness": 2.1420990439781264,
-        "avg_len": 7.925,
-        "density": 0.26416666666666666
+        "alpha": 5.423523104247767,
+        "xmin": 0.265,
+        "skewness": 0.16570496129293508,
+        "avg_len": 8.04,
+        "density": 0.268
       },
       "checks": {
         "alpha_in_range": {
@@ -49,7 +49,7 @@
         },
         "length_skewness_gt_1": {
           "min": 1.0,
-          "pass": true
+          "pass": false
         }
       },
       "plots": [
@@ -59,11 +59,11 @@
       "pass": false,
       "all_runs_metrics": [
         {
-          "alpha": 4.089915136328744,
-          "xmin": 0.315,
-          "skewness": 2.1420990439781264,
-          "avg_len": 7.925,
-          "density": 0.26416666666666666
+          "alpha": 5.423523104247767,
+          "xmin": 0.265,
+          "skewness": 0.16570496129293508,
+          "avg_len": 8.04,
+          "density": 0.268
         }
       ]
     }

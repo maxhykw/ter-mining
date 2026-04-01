@@ -1,6 +1,7 @@
 {
   "data_type": "huim",
   "prompt_mode": "narrative",
+  "generator": "local_llm_direct_batch",
   "config": {
     "num_transactions": 1000,
     "num_items": 200,
@@ -45,28 +46,25 @@
   "measured": {
     "D": 1000,
     "I_used": 200,
-    "avg_length": 9.154,
-    "density": 0.04577,
-    "skewness": 2.4055,
-    "alpha": 2.4104,
+    "avg_length": 7.937,
+    "density": 0.039685,
     "pattern_supports": [
       {
         "itemset": [
           3,
           17
         ],
-        "measured_support": 0.276
+        "measured_support": 0.35
       },
       {
         "itemset": [
           99
         ],
-        "measured_support": 0.118
+        "measured_support": 0.245
       }
     ],
-    "noise_ratio": 0.637,
-    "avg_tu": 279.81,
-    "total_utility": 279805
+    "avg_tu": 313.24,
+    "total_utility": 313237
   },
-  "api_calls": 21
+  "api_calls": 0
 }

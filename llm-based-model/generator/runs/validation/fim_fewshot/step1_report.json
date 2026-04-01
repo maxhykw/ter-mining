@@ -1,0 +1,29 @@
+{
+  "mode": "fim",
+  "requested": {
+    "D": 200,
+    "I": 30,
+    "avg_len": 8.0,
+    "density": 0.26
+  },
+  "actual": {
+    "D": 200,
+    "I": 30,
+    "avg_len": 8.07,
+    "density": 0.269
+  },
+  "rel_error": {
+    "D": 0.0,
+    "I": 0.0,
+    "avg_len": 0.008750000000000036,
+    "density": 0.034615384615384645
+  },
+  "thresholds": {
+    "D": 0.01,
+    "I": 0.05,
+    "avg_len": 0.1,
+    "density": 0.15
+  },
+  "pass": true,
+  "extras": {}
+}
