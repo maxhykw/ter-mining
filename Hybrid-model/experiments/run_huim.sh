@@ -25,12 +25,12 @@ fi
 # Run all HUIM dimensions
 echo ""
 echo "Running HUIM experiments..."
-python experiments/run_ofat.py --mode huim --all $SPMF_ARG
+python3 experiments/run_ofat.py --mode huim --all $SPMF_ARG
 
 # Generate plots
 echo ""
 echo "Generating plots..."
-python experiments/collect_metrics.py --mode huim
+python3 experiments/collect_metrics.py --mode huim
 
 echo ""
 echo "=========================================="

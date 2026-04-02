@@ -182,24 +182,37 @@ def generate_profit_distribution(
         raise ValueError(f"min_profit ({min_profit}) must be < max_profit ({max_profit})")
     
     if distribution == "power_law":
-        # Pareto distribution for 80/20 effect
-        alpha = 1.5  # Shape parameter
-        
-        # Generate Pareto samples
-        raw = np.random.pareto(alpha, num_items)
-        
-        # Normalize to profit range
+        # Use Zipf-like distribution for strong 80/20 effect
+        # This ensures top 10% of items have > 60% of total profit
+
+        # Generate ranks (1 is highest profit)
+        ranks = np.arange(1, num_items + 1)
+
+        # Zipf distribution with alpha=1.5 for strong concentration
+        # P(rank) ∝ rank^(-alpha)
+        alpha = 1.5
+        raw = ranks ** (-alpha)
+
+        # Normalize to [0, 1] range
         raw_min, raw_max = raw.min(), raw.max()
         if raw_max > raw_min:
             normalized = (raw - raw_min) / (raw_max - raw_min)
         else:
             normalized = np.ones(num_items) * 0.5
-        
+
+        # Map to profit range with exponential scaling for more concentration
+        # Use power transformation to increase concentration
+        normalized = normalized ** 0.5  # Square root to spread middle values
+
         profits = normalized * (max_profit - min_profit) + min_profit
         profits = np.round(profits).astype(int)
-        
+
         # Ensure range bounds
         profits = np.clip(profits, min_profit, max_profit)
+
+        # Shuffle to avoid correlation with item ID order
+        # But keep the distribution properties
+        np.random.shuffle(profits)
         
     elif distribution == "uniform":
         profits = np.random.randint(min_profit, max_profit + 1, size=num_items)
@@ -370,18 +383,18 @@ def verify_skewness(data: np.ndarray, min_skewness: float = 1.0) -> Tuple[bool, 
 
 
 def verify_80_20_rule(
-    profits: np.ndarray, 
-    top_percent: float = 0.10,
-    min_share: float = 0.60
+    profits: np.ndarray,
+    top_percent: float = 0.20,
+    min_share: float = 0.80
 ) -> Tuple[bool, float, str]:
     """
     Verify 80/20 (Pareto) principle for profit distribution.
-    
+
     Args:
         profits: Array of item profits
-        top_percent: Fraction of top items to consider (default 10%)
-        min_share: Minimum share of total profit for top items (default 60%)
-    
+        top_percent: Fraction of top items to consider (default 20%)
+        min_share: Minimum share of total profit for top items (default 80%)
+
     Returns:
         Tuple of (is_valid, actual_share, message)
     """

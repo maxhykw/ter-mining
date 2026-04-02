@@ -1,0 +1,108 @@
+{
+  "timestamp": "2026-04-02T18:59:34.772192",
+  "config_file": "configs/config_huim_example.json",
+  "dataset_file": "datasets/huim/datahuim.dat",
+  "mode": "huim",
+  "step1_structural": {
+    "num_transactions": {
+      "target": 1000,
+      "actual": 1000,
+      "error_percent": 0.0,
+      "pass": true
+    },
+    "num_items": {
+      "target": 200,
+      "actual": 200,
+      "error_percent": 0.0,
+      "pass": true
+    },
+    "avg_length": {
+      "target": 8,
+      "actual": 8.75,
+      "error_percent": 9.387499999999992,
+      "pass": true
+    },
+    "density": {
+      "target": 0.04,
+      "actual": 0.043755,
+      "error_percent": 9.387500000000003,
+      "pass": true
+    },
+    "total_utility": 92055,
+    "profit_integrity": {
+      "total_items": 200,
+      "missing_profits": 0,
+      "pass": true
+    },
+    "overall_pass": true
+  },
+  "step2_statistical": {
+    "powerlaw_alpha": {
+      "value": 1.707,
+      "valid_range": [
+        1.5,
+        3.0
+      ],
+      "pass": true
+    },
+    "powerlaw_fit": {
+      "xmin": 3,
+      "ks_statistic": 0.1811
+    },
+    "length_skewness": {
+      "value": 1.432,
+      "threshold": 1.0,
+      "pass": true
+    },
+    "profit_80_20": {
+      "top_20_percent_share": 0.825,
+      "threshold": 0.8,
+      "pass": true,
+      "message": "Valid 80/20: top 20% = 82.5% of profit"
+    },
+    "reproducibility": null,
+    "overall_pass": true
+  },
+  "step3_groundtruth": {
+    "fim_patterns": null,
+    "fim_recall": null,
+    "huim_huis": [
+      {
+        "itemset": [
+          3,
+          17
+        ],
+        "found": true,
+        "target_utility": 5000
+      },
+      {
+        "itemset": [
+          99
+        ],
+        "found": true,
+        "target_utility": 6000
+      }
+    ],
+    "huim_recall": {
+      "value": 1.0,
+      "threshold": 0.8,
+      "pass": true,
+      "num_mined": 279
+    },
+    "decoupling_table": {
+      "cell_a_frequent_hui": 3,
+      "cell_b_rare_hui": 1,
+      "cell_c_frequent_not_hui": 15,
+      "cell_d_rare_not_hui": 181,
+      "pass": true
+    },
+    "overall_pass": true
+  },
+  "overall_pass": true,
+  "figures_generated": [
+    "datasets/huim/validation/powerlaw_loglog.png",
+    "datasets/huim/validation/length_histogram.png",
+    "datasets/huim/validation/profit_distribution.png",
+    "datasets/huim/validation/decoupling_table.png"
+  ]
+}

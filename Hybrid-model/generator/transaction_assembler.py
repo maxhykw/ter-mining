@@ -216,6 +216,9 @@ class TransactionAssembler:
         # Get pattern items to handle specially
         pattern_items = self.pattern_embedder.get_pattern_items()
         
+        # Track which items have been used
+        used_items = set(pattern_items)
+        
         iterator = range(num_txns)
         if show_progress:
             iterator = tqdm(iterator, desc="Generating transactions", unit="txn")
@@ -243,6 +246,7 @@ class TransactionAssembler:
                         cooccurrence=stat_output.cooccurrence_boost
                     )
                     txn = additional  # Pattern will be added in embed_patterns
+                    used_items.update(txn)
                 else:
                     txn = []
             else:
@@ -253,8 +257,21 @@ class TransactionAssembler:
                     exclude=set(),
                     cooccurrence=stat_output.cooccurrence_boost
                 )
+                used_items.update(txn)
             
             transactions.append(txn)
+        
+        # Post-processing: ensure all items appear at least once
+        all_items = set(range(1, self.config.num_items + 1))
+        unused_items = list(all_items - used_items)
+        
+        if unused_items:
+            # Distribute unused items across random transactions
+            for item_id in unused_items:
+                # Find a random transaction to add this item
+                txn_idx = np.random.randint(0, len(transactions))
+                if item_id not in transactions[txn_idx]:
+                    transactions[txn_idx].append(item_id)
         
         return transactions
     

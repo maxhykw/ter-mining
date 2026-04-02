@@ -143,7 +143,7 @@ def validate_dataset(
               f"{'✓' if step2.length_skewness['pass'] else '✗'}")
         
         if step2.profit_80_20:
-            print(f"  80/20 rule: top 10% share={step2.profit_80_20['top_10_percent_share']*100:.1f}% "
+            print(f"  80/20 rule: top 20% share={step2.profit_80_20['top_20_percent_share']*100:.1f}% "
                   f"{'✓' if step2.profit_80_20['pass'] else '✗'}")
         
         print(f"  Figures generated: {len(step2_figs)}")

@@ -25,11 +25,11 @@
     "profit_range": [1, 100],
     "quantity_distribution": "uniform",
     "quantity_range": [1, 5],
-    "min_utility_threshold": 500,
+    "min_utility_threshold": 3000,
     "decouple_ratio": 0.30,
     "ground_truth_huis": [
-      {"itemset": [3, 17], "target_utility": 620},
-      {"itemset": [99], "target_utility": 810}
+      {"itemset": [3, 17], "target_utility": 5000},
+      {"itemset": [99], "target_utility": 6000}
     ]
   },
   

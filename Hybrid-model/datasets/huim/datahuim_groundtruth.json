@@ -1,0 +1,19 @@
+{
+  "huis": [
+    {
+      "itemset": [
+        3,
+        17
+      ],
+      "target_utility": 620,
+      "actual_utility": 2025
+    },
+    {
+      "itemset": [
+        99
+      ],
+      "target_utility": 810,
+      "actual_utility": 2648
+    }
+  ]
+}

@@ -67,17 +67,21 @@ class SPMFRunner:
             raise ValueError(f"Unknown FIM algorithm: {algorithm}")
         
         algo_name = self.FIM_ALGORITHMS[algorithm]
-        
+
+        # Ensure absolute paths for SPMF (it requires absolute paths)
+        dataset_path = os.path.abspath(dataset_path)
+
         # Generate output path if not provided
         if output_path is None:
             output_path = tempfile.mktemp(suffix='.txt')
-        
+        output_path = os.path.abspath(output_path)
+
         # Convert support to percentage for SPMF
         support_percent = int(min_support * 100)
-        
+
         # Build command
         cmd = [
-            "java", "-jar", self.spmf_jar,
+            "java", "-jar", os.path.abspath(self.spmf_jar),
             "run", algo_name,
             dataset_path, output_path,
             str(support_percent) + "%"
@@ -152,12 +156,16 @@ class SPMFRunner:
             raise ValueError(f"Unknown HUIM algorithm: {algorithm}")
         
         algo_name = self.HUIM_ALGORITHMS[algorithm]
-        
+
+        # Ensure absolute paths for SPMF (it requires absolute paths)
+        dataset_path = os.path.abspath(dataset_path)
+
         if output_path is None:
             output_path = tempfile.mktemp(suffix='.txt')
-        
+        output_path = os.path.abspath(output_path)
+
         cmd = [
-            "java", "-jar", self.spmf_jar,
+            "java", "-jar", os.path.abspath(self.spmf_jar),
             "run", algo_name,
             dataset_path, output_path,
             str(min_utility)

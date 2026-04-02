@@ -373,10 +373,10 @@ class Validator:
         if config.mode == Mode.HUIM and profits:
             profits_array = np.array(list(profits.values()))
             is_valid, share, msg = verify_80_20_rule(profits_array)
-            
+
             result.profit_80_20 = {
-                "top_10_percent_share": round(share, 3),
-                "threshold": 0.60,
+                "top_20_percent_share": round(share, 3),
+                "threshold": 0.80,
                 "pass": is_valid,
                 "message": msg
             }
@@ -419,9 +419,9 @@ class Validator:
         
         result = GroundTruthValidation()
         figures = []
-        
-        # FIM validation
-        if config.groundtruth:
+
+        # FIM validation (only for FIM mode, HUIM format is incompatible with FP-Growth)
+        if config.groundtruth and config.mode == Mode.FIM:
             # Compute minimum support threshold
             min_support = min(p.target_support for p in config.groundtruth) - 0.05
             min_support = max(0.01, min_support)

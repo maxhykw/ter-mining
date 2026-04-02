@@ -1,0 +1,80 @@
+[
+  {
+    "dimension": "profit_variance",
+    "value": "uniform",
+    "algorithm": "HUI-Miner",
+    "support_threshold": 0.05,
+    "avg_runtime_ms": 91.67004759441228,
+    "std_runtime_ms": 13.789543068652614,
+    "avg_num_patterns": 99.33333333333333,
+    "std_num_patterns": 2.6246692913372702,
+    "avg_recall": 0.8562747894356343,
+    "std_recall": 0.015870419907114873,
+    "num_runs": 3
+  },
+  {
+    "dimension": "profit_variance",
+    "value": "uniform",
+    "algorithm": "HUI-Miner",
+    "support_threshold": 0.1,
+    "avg_runtime_ms": 97.59165395157726,
+    "std_runtime_ms": 17.849429644439027,
+    "avg_num_patterns": 53.0,
+    "std_num_patterns": 2.160246899469287,
+    "avg_recall": 0.8709674533302506,
+    "std_recall": 0.016913817718136433,
+    "num_runs": 3
+  },
+  {
+    "dimension": "profit_variance",
+    "value": "uniform",
+    "algorithm": "HUI-Miner",
+    "support_threshold": 0.2,
+    "avg_runtime_ms": 93.32676025685595,
+    "std_runtime_ms": 15.562341049379949,
+    "avg_num_patterns": 25.666666666666668,
+    "std_num_patterns": 3.299831645537222,
+    "avg_recall": 0.8744375833162858,
+    "std_recall": 0.019073773310641907,
+    "num_runs": 3
+  },
+  {
+    "dimension": "profit_variance",
+    "value": "power_law",
+    "algorithm": "HUI-Miner",
+    "support_threshold": 0.05,
+    "avg_runtime_ms": 106.25018933226897,
+    "std_runtime_ms": 5.175497878595675,
+    "avg_num_patterns": 102.33333333333333,
+    "std_num_patterns": 0.4714045207910317,
+    "avg_recall": 0.8175898307636285,
+    "std_recall": 0.045669797079012565,
+    "num_runs": 3
+  },
+  {
+    "dimension": "profit_variance",
+    "value": "power_law",
+    "algorithm": "HUI-Miner",
+    "support_threshold": 0.1,
+    "avg_runtime_ms": 102.06191454942001,
+    "std_runtime_ms": 9.959755765595995,
+    "avg_num_patterns": 52.666666666666664,
+    "std_num_patterns": 2.0548046676563256,
+    "avg_recall": 0.8376411912885612,
+    "std_recall": 0.016163236502400258,
+    "num_runs": 3
+  },
+  {
+    "dimension": "profit_variance",
+    "value": "power_law",
+    "algorithm": "HUI-Miner",
+    "support_threshold": 0.2,
+    "avg_runtime_ms": 104.09682166950573,
+    "std_runtime_ms": 5.808106197258737,
+    "avg_num_patterns": 22.333333333333332,
+    "std_num_patterns": 3.299831645537222,
+    "avg_recall": 0.8331329085583826,
+    "std_recall": 0.03740560989196297,
+    "num_runs": 3
+  }
+]

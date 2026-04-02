@@ -1,0 +1,16 @@
+dimension,value,algorithm,support_threshold,avg_runtime_ms,std_runtime_ms,avg_num_patterns,std_num_patterns,avg_recall,std_recall,num_runs
+max_quantity,2,HUI-Miner,0.05,95.82,10.56,100.3,3.3,0.865,0.069,3
+max_quantity,2,HUI-Miner,0.1,115.08,6.22,50.0,2.9,0.829,0.029,3
+max_quantity,2,HUI-Miner,0.2,96.79,10.05,22.7,3.8,0.825,0.066,3
+max_quantity,5,HUI-Miner,0.05,99.87,12.82,99.0,3.3,0.891,0.028,3
+max_quantity,5,HUI-Miner,0.1,105.05,9.22,49.3,3.3,0.829,0.061,3
+max_quantity,5,HUI-Miner,0.2,98.93,6.48,20.3,0.5,0.877,0.072,3
+max_quantity,10,HUI-Miner,0.05,101.82,3.96,100.7,1.7,0.809,0.002,3
+max_quantity,10,HUI-Miner,0.1,99.37,3.73,50.7,4.0,0.852,0.078,3
+max_quantity,10,HUI-Miner,0.2,101.60,4.32,24.3,1.7,0.840,0.058,3
+max_quantity,20,HUI-Miner,0.05,97.54,11.68,97.7,3.1,0.886,0.028,3
+max_quantity,20,HUI-Miner,0.1,108.38,2.85,49.7,1.2,0.886,0.017,3
+max_quantity,20,HUI-Miner,0.2,111.24,7.96,27.0,2.9,0.863,0.042,3
+max_quantity,50,HUI-Miner,0.05,90.27,9.71,102.3,3.1,0.867,0.022,3
+max_quantity,50,HUI-Miner,0.1,92.35,10.35,48.0,4.2,0.895,0.047,3
+max_quantity,50,HUI-Miner,0.2,94.94,7.07,27.3,1.2,0.851,0.039,3

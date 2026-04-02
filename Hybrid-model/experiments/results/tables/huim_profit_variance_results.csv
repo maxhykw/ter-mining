@@ -1,0 +1,7 @@
+dimension,value,algorithm,support_threshold,avg_runtime_ms,std_runtime_ms,avg_num_patterns,std_num_patterns,avg_recall,std_recall,num_runs
+profit_variance,uniform,HUI-Miner,0.05,91.67,13.79,99.3,2.6,0.856,0.016,3
+profit_variance,uniform,HUI-Miner,0.1,97.59,17.85,53.0,2.2,0.871,0.017,3
+profit_variance,uniform,HUI-Miner,0.2,93.33,15.56,25.7,3.3,0.874,0.019,3
+profit_variance,power_law,HUI-Miner,0.05,106.25,5.18,102.3,0.5,0.818,0.046,3
+profit_variance,power_law,HUI-Miner,0.1,102.06,9.96,52.7,2.1,0.838,0.016,3
+profit_variance,power_law,HUI-Miner,0.2,104.10,5.81,22.3,3.3,0.833,0.037,3

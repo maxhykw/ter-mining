@@ -65,24 +65,30 @@ class HUIMGenerator:
     def generate(self, assembly_result: AssemblyResult) -> HUIMOutput:
         """
         Add utility structure to assembled transactions.
-        
+
         Args:
             assembly_result: Result from TransactionAssembler
-        
+
         Returns:
             HUIMOutput with quantities and profits
         """
         transactions = assembly_result.transactions
         stat_output = assembly_result.statistical_output
-        
-        # Step 1: Generate profit table (external utility)
-        profits = self._generate_profits(assembly_result.num_items)
+
+        # Collect all unique item IDs actually used in transactions
+        all_item_ids = set()
+        for txn in transactions:
+            all_item_ids.update(txn)
+
+        # Step 1: Generate profit table (external utility) for all used items
+        profits = self._generate_profits_for_items(sorted(all_item_ids))
         
         # Step 2: Apply frequency-utility decoupling
         if self.huim_config.decouple_ratio > 0:
             decoupling_info = self._apply_decoupling(
                 profits=profits,
-                item_frequencies=stat_output.item_frequencies
+                item_frequencies=stat_output.item_frequencies,
+                all_item_ids=all_item_ids
             )
             rare_profitable = decoupling_info["rare_profitable"]
             frequent_cheap = decoupling_info["frequent_cheap"]
@@ -96,8 +102,14 @@ class HUIMGenerator:
             rare_profitable=set(rare_profitable),
             frequent_cheap=set(frequent_cheap)
         )
-        
-        # Step 4: Compute total utility
+
+        # Step 4: Ensure ground-truth HUIs reach target utilities
+        profits = self.ensure_ground_truth_utilities(
+            transactions=transactions_with_quantities,
+            profits=profits
+        )
+
+        # Step 5: Compute total utility
         total_utility = self._compute_total_utility(
             transactions_with_quantities, profits
         )
@@ -112,90 +124,123 @@ class HUIMGenerator:
         )
     
     def _generate_profits(self, num_items: int) -> Dict[int, int]:
-        """Generate profit table (external utility)."""
+        """Generate profit table (external utility) - deprecated, use _generate_profits_for_items."""
         profits_array = generate_profit_distribution(
             num_items=num_items,
             profit_range=self.huim_config.profit_range,
             distribution=self.huim_config.profit_distribution.value
         )
-        
+
         # Convert to dict (1-indexed)
         return {i + 1: int(p) for i, p in enumerate(profits_array)}
+
+    def _generate_profits_for_items(self, item_ids: List[int]) -> Dict[int, int]:
+        """
+        Generate profit table for specific item IDs.
+
+        Args:
+            item_ids: List of actual item IDs used in transactions
+
+        Returns:
+            Dictionary mapping item_id to profit value
+        """
+        num_items = len(item_ids)
+        profits_array = generate_profit_distribution(
+            num_items=num_items,
+            profit_range=self.huim_config.profit_range,
+            distribution=self.huim_config.profit_distribution.value
+        )
+
+        # Map profits to actual item IDs
+        return {item_id: int(profits_array[i]) for i, item_id in enumerate(item_ids)}
     
     def _apply_decoupling(
         self,
         profits: Dict[int, int],
-        item_frequencies: np.ndarray
+        item_frequencies: np.ndarray,
+        all_item_ids: Set[int]
     ) -> Dict:
         """
         Apply frequency-utility decoupling.
-        
+
         Creates:
         - Cell B: rare items with high profit
         - Cell C: frequent items with low profit
-        
+
+        This method MODIFIES the profits dict to ensure proper decoupling.
+
         Args:
-            profits: Current profit table
-            item_frequencies: Expected item frequencies
-        
+            profits: Current profit table (will be modified)
+            item_frequencies: Expected item frequencies from statistical model
+            all_item_ids: Set of all item IDs actually used
+
         Returns:
             Decoupling information
         """
         num_items = len(profits)
         n_decouple = max(2, int(num_items * self.huim_config.decouple_ratio))
-        
+
+        min_profit, max_profit = self.huim_config.profit_range
+
+        # Build frequency map for actual items
+        # item_frequencies is indexed 0 to num_items-1 for items 1 to num_items
+        item_freq_map = {}
+        for item_id in all_item_ids:
+            if item_id - 1 < len(item_frequencies):
+                item_freq_map[item_id] = item_frequencies[item_id - 1]
+            else:
+                item_freq_map[item_id] = 0
+
+        # Sort items by frequency (descending)
+        sorted_by_freq = sorted(item_freq_map.items(), key=lambda x: x[1], reverse=True)
+        high_freq_items = [item_id for item_id, _ in sorted_by_freq[:n_decouple]]
+        low_freq_items = [item_id for item_id, _ in sorted_by_freq[-n_decouple:]]
+
         # Sort items by profit (descending)
         sorted_by_profit = sorted(profits.items(), key=lambda x: x[1], reverse=True)
-        
-        # Sort items by frequency (descending)
-        sorted_by_freq = sorted(
-            enumerate(item_frequencies),
-            key=lambda x: x[1],
-            reverse=True
-        )
-        freq_item_ids = [idx + 1 for idx, _ in sorted_by_freq]  # 1-indexed
-        
-        # High profit items
         high_profit_items = [item_id for item_id, _ in sorted_by_profit[:n_decouple]]
-        
-        # Low profit items
         low_profit_items = [item_id for item_id, _ in sorted_by_profit[-n_decouple:]]
-        
-        # High frequency items
-        high_freq_items = freq_item_ids[:n_decouple]
-        
-        # Low frequency items
-        low_freq_items = freq_item_ids[-n_decouple:]
-        
-        # Cell B: high profit + low frequency (rare but profitable)
-        # Find high profit items that are also low frequency
+
+        # Cell B: rare but profitable
+        # Take low frequency items and give them high profit
         rare_profitable = []
-        for item_id in high_profit_items:
-            if item_id in low_freq_items:
+        for item_id in low_freq_items:
+            if len(rare_profitable) >= n_decouple // 2:
+                break
+            if item_id not in high_freq_items:  # Make sure it's actually rare
+                # Assign high profit
+                profits[item_id] = np.random.randint(int(max_profit * 0.7), max_profit + 1)
                 rare_profitable.append(item_id)
-        
-        # If not enough overlap, force some high profit items to be rare
+
+        # If still not enough, force some items
         if len(rare_profitable) < n_decouple // 2:
-            for item_id in high_profit_items:
+            for item_id in low_freq_items:
                 if item_id not in rare_profitable:
+                    profits[item_id] = np.random.randint(int(max_profit * 0.7), max_profit + 1)
                     rare_profitable.append(item_id)
                     if len(rare_profitable) >= n_decouple // 2:
                         break
-        
-        # Cell C: low profit + high frequency (frequent but cheap)
+
+        # Cell C: frequent but cheap
+        # Take high frequency items and give them low profit
         frequent_cheap = []
-        for item_id in low_profit_items:
-            if item_id in high_freq_items:
+        for item_id in high_freq_items:
+            if len(frequent_cheap) >= n_decouple // 2:
+                break
+            if item_id not in low_freq_items and item_id not in rare_profitable:
+                # Assign low profit
+                profits[item_id] = np.random.randint(min_profit, min(min_profit + 3, max_profit))
                 frequent_cheap.append(item_id)
-        
-        # If not enough overlap, force some low profit items to be frequent
+
+        # If still not enough, force some items
         if len(frequent_cheap) < n_decouple // 2:
-            for item_id in low_profit_items:
-                if item_id not in frequent_cheap:
+            for item_id in high_freq_items:
+                if item_id not in frequent_cheap and item_id not in rare_profitable:
+                    profits[item_id] = np.random.randint(min_profit, min(min_profit + 3, max_profit))
                     frequent_cheap.append(item_id)
                     if len(frequent_cheap) >= n_decouple // 2:
                         break
-        
+
         return {
             "rare_profitable": rare_profitable,
             "frequent_cheap": frequent_cheap
@@ -263,6 +308,115 @@ class HUIMGenerator:
                 profit = profits.get(item_id, 1)
                 total += quantity * profit
         return total
+
+    def _compute_hui_utility(
+        self,
+        hui_itemset: List[int],
+        transactions: List[List[Tuple[int, int]]],
+        profits: Dict[int, int]
+    ) -> int:
+        """Compute actual utility of a HUI across all transactions."""
+        hui_set = set(hui_itemset)
+        total_utility = 0
+        for txn in transactions:
+            txn_items = {item_id for item_id, _ in txn}
+            if hui_set.issubset(txn_items):
+                for item_id, qty in txn:
+                    if item_id in hui_set:
+                        total_utility += qty * profits.get(item_id, 1)
+        return total_utility
+
+    def _boost_hui_utility(
+        self,
+        hui_itemset: List[int],
+        target_utility: int,
+        transactions: List[List[Tuple[int, int]]],
+        profits: Dict[int, int]
+    ) -> None:
+        """
+        Boost the utility of a ground-truth HUI to reach target_utility.
+
+        Strategy: Increase profits of items in the HUI until target is reached.
+        Modifies profits dict in place.
+        """
+        hui_set = set(hui_itemset)
+        current_utility = self._compute_hui_utility(hui_itemset, transactions, profits)
+
+        if current_utility >= target_utility:
+            return  # Already meets target
+
+        # Count occurrences of each HUI item across all containing transactions
+        item_occurrences = {item_id: 0 for item_id in hui_set}
+        item_qty_sum = {item_id: 0 for item_id in hui_set}
+
+        for txn in transactions:
+            txn_items = {item_id for item_id, _ in txn}
+            if hui_set.issubset(txn_items):
+                for item_id, qty in txn:
+                    if item_id in hui_set:
+                        item_occurrences[item_id] += 1
+                        item_qty_sum[item_id] += qty
+
+        # Calculate how much more utility we need
+        utility_gap = target_utility - current_utility
+
+        # Distribute the gap by boosting profits of HUI items
+        # Prioritize items with more quantity occurrences (more impact)
+        sorted_items = sorted(
+            hui_set,
+            key=lambda x: item_qty_sum.get(x, 0),
+            reverse=True
+        )
+
+        for item_id in sorted_items:
+            if utility_gap <= 0:
+                break
+
+            qty_sum = item_qty_sum.get(item_id, 0)
+            if qty_sum == 0:
+                continue
+
+            # Calculate profit boost needed
+            # Each unit of profit increase adds qty_sum to total utility
+            profit_boost = (utility_gap // qty_sum) + 1
+
+            # Apply boost (cap at reasonable max)
+            max_profit = self.huim_config.profit_range[1] * 5  # Allow 5x max
+            new_profit = min(profits.get(item_id, 1) + profit_boost, max_profit)
+            old_profit = profits.get(item_id, 1)
+            profits[item_id] = new_profit
+
+            # Recalculate gap
+            utility_gain = (new_profit - old_profit) * qty_sum
+            utility_gap -= utility_gain
+
+    def ensure_ground_truth_utilities(
+        self,
+        transactions: List[List[Tuple[int, int]]],
+        profits: Dict[int, int]
+    ) -> Dict[int, int]:
+        """
+        Ensure all ground-truth HUIs reach their target utilities.
+
+        Args:
+            transactions: HUIM transactions
+            profits: Profit table (will be modified)
+
+        Returns:
+            Updated profits dict
+        """
+        if not self.huim_config.ground_truth_huis:
+            return profits
+
+        for hui in self.huim_config.ground_truth_huis:
+            self._boost_hui_utility(
+                hui_itemset=hui.itemset,
+                target_utility=hui.target_utility,
+                transactions=transactions,
+                profits=profits
+            )
+
+        return profits
     
     def compute_decoupling_table(
         self,

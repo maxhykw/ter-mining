@@ -139,7 +139,13 @@ HUIM_BASE_CONFIG = {
         "quantity_range": [1, 5],
         "max_quantity": 5,
         "profit_distribution": "power_law",
-        "decouple_ratio": 0.3
+        "quantity_distribution": "uniform",
+        "decouple_ratio": 0.3,
+        "min_utility_threshold": 3000,
+        "ground_truth_huis": [
+            {"itemset": [5, 23], "target_utility": 5000},
+            {"itemset": [11, 45], "target_utility": 6000}
+        ]
     },
     "statistical": {
         "powerlaw_alpha": 2.0,
