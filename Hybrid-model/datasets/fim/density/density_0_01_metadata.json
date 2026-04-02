@@ -1,0 +1,61 @@
+{
+  "config": {
+    "mode": "fim",
+    "llm": {
+      "provider": "deepseek",
+      "domain": "grocery_store",
+      "generate_names": false
+    },
+    "num_transactions": 1000,
+    "num_items": 200,
+    "avg_length": 8,
+    "density": 0.01,
+    "groundtruth": [
+      {
+        "itemset": [
+          3,
+          17,
+          42
+        ],
+        "target_support": 0.25
+      },
+      {
+        "itemset": [
+          5,
+          99
+        ],
+        "target_support": 0.1
+      },
+      {
+        "itemset": [
+          12,
+          34,
+          56
+        ],
+        "target_support": 0.15
+      }
+    ],
+    "pattern_overlap": 0.0,
+    "noise_ratio": 0.15,
+    "statistical": {
+      "powerlaw_alpha": 2.0,
+      "length_distribution": "negative_binomial",
+      "random_seed": 42
+    },
+    "output_format": "spmf",
+    "output_path": "datasets/fim/density/density_0_01/"
+  },
+  "statistics": {
+    "num_transactions": 1000,
+    "num_items": 198,
+    "avg_length": 8.492,
+    "actual_density": 0.04246,
+    "target_density": 0.01
+  },
+  "files": {
+    "dataset": "datasets/fim/density/density_0_01.dat",
+    "groundtruth": "datasets/fim/density/density_0_01_groundtruth.json",
+    "item_names": "datasets/fim/density/density_0_01_item_names.json"
+  },
+  "timestamp": "2026-04-01T16:29:49.036212"
+}

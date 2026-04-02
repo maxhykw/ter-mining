@@ -1,0 +1,50 @@
+{
+  "patterns": [
+    {
+      "itemset": [
+        7,
+        29,
+        71,
+        190
+      ],
+      "target_support": 0.11,
+      "actual_support": 0.11
+    },
+    {
+      "itemset": [
+        28,
+        193
+      ],
+      "target_support": 0.22,
+      "actual_support": 0.22
+    },
+    {
+      "itemset": [
+        10,
+        24,
+        113,
+        156
+      ],
+      "target_support": 0.06,
+      "actual_support": 0.06
+    },
+    {
+      "itemset": [
+        65,
+        137
+      ],
+      "target_support": 0.2,
+      "actual_support": 0.2
+    },
+    {
+      "itemset": [
+        56,
+        177,
+        191,
+        196
+      ],
+      "target_support": 0.19,
+      "actual_support": 0.19
+    }
+  ]
+}

@@ -1,0 +1,269 @@
+{
+  "patterns": [
+    {
+      "itemset": [
+        7,
+        29,
+        71,
+        190
+      ],
+      "target_support": 0.11,
+      "actual_support": 0.11
+    },
+    {
+      "itemset": [
+        28,
+        193
+      ],
+      "target_support": 0.22,
+      "actual_support": 0.22
+    },
+    {
+      "itemset": [
+        10,
+        24,
+        113,
+        156
+      ],
+      "target_support": 0.06,
+      "actual_support": 0.06
+    },
+    {
+      "itemset": [
+        65,
+        137
+      ],
+      "target_support": 0.2,
+      "actual_support": 0.2
+    },
+    {
+      "itemset": [
+        56,
+        177,
+        191,
+        196
+      ],
+      "target_support": 0.19,
+      "actual_support": 0.19
+    },
+    {
+      "itemset": [
+        124,
+        162
+      ],
+      "target_support": 0.12,
+      "actual_support": 0.07
+    },
+    {
+      "itemset": [
+        46,
+        197
+      ],
+      "target_support": 0.16,
+      "actual_support": 0.002
+    },
+    {
+      "itemset": [
+        45,
+        63,
+        96
+      ],
+      "target_support": 0.08,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        30,
+        101,
+        104
+      ],
+      "target_support": 0.2,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        135,
+        157
+      ],
+      "target_support": 0.08,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        23,
+        88,
+        164
+      ],
+      "target_support": 0.26,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        20,
+        60,
+        110,
+        173
+      ],
+      "target_support": 0.06,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        26,
+        91
+      ],
+      "target_support": 0.26,
+      "actual_support": 0.001
+    },
+    {
+      "itemset": [
+        89,
+        121
+      ],
+      "target_support": 0.16,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        53,
+        115,
+        119
+      ],
+      "target_support": 0.1,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        22,
+        57,
+        198
+      ],
+      "target_support": 0.18,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        55,
+        152
+      ],
+      "target_support": 0.14,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        17,
+        77,
+        111,
+        184
+      ],
+      "target_support": 0.11,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        109,
+        140
+      ],
+      "target_support": 0.12,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        112,
+        199
+      ],
+      "target_support": 0.1,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        50,
+        142,
+        161
+      ],
+      "target_support": 0.12,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        94,
+        189
+      ],
+      "target_support": 0.24,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        80,
+        132,
+        146
+      ],
+      "target_support": 0.3,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        181,
+        186
+      ],
+      "target_support": 0.07,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        40,
+        58
+      ],
+      "target_support": 0.21,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        21,
+        145,
+        147,
+        160
+      ],
+      "target_support": 0.2,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        3,
+        43,
+        97
+      ],
+      "target_support": 0.22,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        54,
+        129,
+        151,
+        154
+      ],
+      "target_support": 0.14,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        34,
+        86,
+        92
+      ],
+      "target_support": 0.05,
+      "actual_support": 0.0
+    },
+    {
+      "itemset": [
+        59,
+        106,
+        155,
+        185
+      ],
+      "target_support": 0.24,
+      "actual_support": 0.0
+    }
+  ]
+}

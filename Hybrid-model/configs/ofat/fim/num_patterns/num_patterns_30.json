@@ -1,0 +1,266 @@
+{
+  "_metadata": {
+    "dimension": "num_patterns",
+    "value": 30,
+    "algorithms": [
+      "FPGrowth_itemsets"
+    ],
+    "num_runs": 3
+  },
+  "mode": "fim",
+  "llm": {
+    "provider": "deepseek",
+    "domain": "grocery_store",
+    "generate_names": false
+  },
+  "num_transactions": 1000,
+  "num_items": 200,
+  "avg_length": 8,
+  "density": 0.04,
+  "groundtruth": [
+    {
+      "itemset": [
+        7,
+        29,
+        71,
+        190
+      ],
+      "target_support": 0.11
+    },
+    {
+      "itemset": [
+        28,
+        193
+      ],
+      "target_support": 0.22
+    },
+    {
+      "itemset": [
+        10,
+        24,
+        113,
+        156
+      ],
+      "target_support": 0.06
+    },
+    {
+      "itemset": [
+        65,
+        137
+      ],
+      "target_support": 0.2
+    },
+    {
+      "itemset": [
+        56,
+        177,
+        191,
+        196
+      ],
+      "target_support": 0.19
+    },
+    {
+      "itemset": [
+        124,
+        162
+      ],
+      "target_support": 0.12
+    },
+    {
+      "itemset": [
+        46,
+        197
+      ],
+      "target_support": 0.16
+    },
+    {
+      "itemset": [
+        45,
+        63,
+        96
+      ],
+      "target_support": 0.08
+    },
+    {
+      "itemset": [
+        30,
+        101,
+        104
+      ],
+      "target_support": 0.2
+    },
+    {
+      "itemset": [
+        135,
+        157
+      ],
+      "target_support": 0.08
+    },
+    {
+      "itemset": [
+        23,
+        88,
+        164
+      ],
+      "target_support": 0.26
+    },
+    {
+      "itemset": [
+        20,
+        60,
+        110,
+        173
+      ],
+      "target_support": 0.06
+    },
+    {
+      "itemset": [
+        26,
+        91
+      ],
+      "target_support": 0.26
+    },
+    {
+      "itemset": [
+        89,
+        121
+      ],
+      "target_support": 0.16
+    },
+    {
+      "itemset": [
+        53,
+        115,
+        119
+      ],
+      "target_support": 0.1
+    },
+    {
+      "itemset": [
+        22,
+        57,
+        198
+      ],
+      "target_support": 0.18
+    },
+    {
+      "itemset": [
+        55,
+        152
+      ],
+      "target_support": 0.14
+    },
+    {
+      "itemset": [
+        17,
+        77,
+        111,
+        184
+      ],
+      "target_support": 0.11
+    },
+    {
+      "itemset": [
+        109,
+        140
+      ],
+      "target_support": 0.12
+    },
+    {
+      "itemset": [
+        112,
+        199
+      ],
+      "target_support": 0.1
+    },
+    {
+      "itemset": [
+        50,
+        142,
+        161
+      ],
+      "target_support": 0.12
+    },
+    {
+      "itemset": [
+        94,
+        189
+      ],
+      "target_support": 0.24
+    },
+    {
+      "itemset": [
+        80,
+        132,
+        146
+      ],
+      "target_support": 0.3
+    },
+    {
+      "itemset": [
+        181,
+        186
+      ],
+      "target_support": 0.07
+    },
+    {
+      "itemset": [
+        40,
+        58
+      ],
+      "target_support": 0.21
+    },
+    {
+      "itemset": [
+        21,
+        145,
+        147,
+        160
+      ],
+      "target_support": 0.2
+    },
+    {
+      "itemset": [
+        3,
+        43,
+        97
+      ],
+      "target_support": 0.22
+    },
+    {
+      "itemset": [
+        54,
+        129,
+        151,
+        154
+      ],
+      "target_support": 0.14
+    },
+    {
+      "itemset": [
+        34,
+        86,
+        92
+      ],
+      "target_support": 0.05
+    },
+    {
+      "itemset": [
+        59,
+        106,
+        155,
+        185
+      ],
+      "target_support": 0.24
+    }
+  ],
+  "pattern_overlap": 0.0,
+  "noise_ratio": 0.15,
+  "statistical": {
+    "powerlaw_alpha": 2.0,
+    "length_distribution": "negative_binomial",
+    "random_seed": 44
+  },
+  "output_format": "spmf",
+  "output_path": "datasets/fim/num_patterns/num_patterns_30/"
+}

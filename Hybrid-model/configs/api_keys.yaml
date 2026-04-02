@@ -1,0 +1,23 @@
+# API Keys Configuration
+# 请填写你的API密钥 / Please fill in your API keys
+
+# OpenAI API
+openai:
+  api_key: "your-openai-api-key-here"
+  base_url: "https://api.openai.com/v1"
+  model: "gpt-4"
+
+# DeepSeek API
+deepseek:
+  api_key: "sk-f20f41df7802442689a14efec0fa712e"
+  base_url: "https://api.deepseek.com/v1"
+  model: "deepseek-chat"
+
+# Google Gemini API
+gemini:
+  api_key: "your-gemini-api-key-here"
+  model: "gemini-pro"
+
+# 默认使用的LLM提供商 / Default LLM provider
+# Options: openai, deepseek, gemini
+default_provider: "deepseek"

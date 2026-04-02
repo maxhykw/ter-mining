@@ -1,0 +1,16 @@
+dimension,value,algorithm,support_threshold,avg_runtime_ms,std_runtime_ms,avg_num_patterns,std_num_patterns,avg_recall,std_recall,num_runs
+num_patterns,5,FPGrowth_itemsets,0.05,110.10,7.45,100.0,2.9,0.893,0.027,3
+num_patterns,5,FPGrowth_itemsets,0.1,96.10,4.60,50.7,2.6,0.866,0.038,3
+num_patterns,5,FPGrowth_itemsets,0.2,98.34,6.92,22.7,3.1,0.849,0.063,3
+num_patterns,10,FPGrowth_itemsets,0.05,109.26,12.98,101.3,1.9,0.841,0.025,3
+num_patterns,10,FPGrowth_itemsets,0.1,107.49,6.17,52.0,2.2,0.860,0.056,3
+num_patterns,10,FPGrowth_itemsets,0.2,98.98,10.91,24.3,1.9,0.863,0.041,3
+num_patterns,30,FPGrowth_itemsets,0.05,98.08,10.91,99.0,2.8,0.845,0.008,3
+num_patterns,30,FPGrowth_itemsets,0.1,99.91,14.75,49.7,3.3,0.823,0.059,3
+num_patterns,30,FPGrowth_itemsets,0.2,97.36,4.95,24.7,3.9,0.841,0.069,3
+num_patterns,60,FPGrowth_itemsets,0.05,103.93,4.10,100.7,4.2,0.819,0.024,3
+num_patterns,60,FPGrowth_itemsets,0.1,102.15,4.87,49.7,2.9,0.839,0.043,3
+num_patterns,60,FPGrowth_itemsets,0.2,92.16,7.24,25.7,2.6,0.839,0.014,3
+num_patterns,100,FPGrowth_itemsets,0.05,104.51,1.56,101.0,4.3,0.862,0.044,3
+num_patterns,100,FPGrowth_itemsets,0.1,101.75,9.15,47.0,2.2,0.823,0.031,3
+num_patterns,100,FPGrowth_itemsets,0.2,93.27,0.14,25.0,4.1,0.846,0.037,3

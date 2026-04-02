@@ -1,0 +1,102 @@
+{
+  "timestamp": "2026-04-01T16:28:50.905624",
+  "config_file": "configs/config_fim_example.json",
+  "dataset_file": "datasets/fim/datafim.dat",
+  "mode": "fim",
+  "step1_structural": {
+    "num_transactions": {
+      "target": 1000,
+      "actual": 1000,
+      "error_percent": 0.0,
+      "pass": true
+    },
+    "num_items": {
+      "target": 200,
+      "actual": 200,
+      "error_percent": 0.0,
+      "pass": true
+    },
+    "avg_length": {
+      "target": 8,
+      "actual": 8.65,
+      "error_percent": 8.099999999999996,
+      "pass": true
+    },
+    "density": {
+      "target": 0.04,
+      "actual": 0.04324,
+      "error_percent": 8.1,
+      "pass": true
+    },
+    "total_utility": null,
+    "profit_integrity": null,
+    "overall_pass": true
+  },
+  "step2_statistical": {
+    "powerlaw_alpha": {
+      "value": 1.687,
+      "valid_range": [
+        1.5,
+        3.0
+      ],
+      "pass": true
+    },
+    "powerlaw_fit": {
+      "xmin": 3,
+      "ks_statistic": 0.2006
+    },
+    "length_skewness": {
+      "value": 1.463,
+      "threshold": 1.0,
+      "pass": true
+    },
+    "profit_80_20": null,
+    "reproducibility": null,
+    "overall_pass": true
+  },
+  "step3_groundtruth": {
+    "fim_patterns": [
+      {
+        "itemset": [
+          3,
+          17,
+          42
+        ],
+        "found": true,
+        "target_support": 0.25
+      },
+      {
+        "itemset": [
+          5,
+          99
+        ],
+        "found": true,
+        "target_support": 0.1
+      },
+      {
+        "itemset": [
+          12,
+          34,
+          56
+        ],
+        "found": true,
+        "target_support": 0.15
+      }
+    ],
+    "fim_recall": {
+      "value": 1.0,
+      "threshold": 0.8,
+      "pass": true,
+      "num_mined": 4099
+    },
+    "huim_huis": null,
+    "huim_recall": null,
+    "decoupling_table": null,
+    "overall_pass": true
+  },
+  "overall_pass": true,
+  "figures_generated": [
+    "datasets/fim/validation/powerlaw_loglog.png",
+    "datasets/fim/validation/length_histogram.png"
+  ]
+}

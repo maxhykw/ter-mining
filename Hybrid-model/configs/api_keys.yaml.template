@@ -1,0 +1,22 @@
+# API Keys Configuration
+# Copy this file to api_keys.yaml and fill in your keys
+
+# OpenAI API
+openai:
+  api_key: "your-openai-api-key-here"
+  base_url: "https://api.openai.com/v1"
+  model: "gpt-4"
+
+# DeepSeek API
+deepseek:
+  api_key: "your-deepseek-api-key-here"
+  base_url: "https://api.deepseek.com/v1"
+  model: "deepseek-chat"
+
+# Google Gemini API
+gemini:
+  api_key: "your-gemini-api-key-here"
+  model: "gemini-pro"
+
+# Default LLM provider
+default_provider: "deepseek"
