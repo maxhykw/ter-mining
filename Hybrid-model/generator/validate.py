@@ -196,9 +196,9 @@ def validate_dataset(
             # Support accuracy check (no SPMF needed)
             if step3.fim_support_accuracy:
                 sa = step3.fim_support_accuracy
+                sa_status = '✓' if sa['all_pass'] else '✗ (' + str(sa['num_fail']) + ' failed)'
                 print(f"  Support accuracy ({len(sa['results'])} patterns, "
-                      f"threshold |error|<0.05): "
-                      f"{'✓' if sa['all_pass'] else f'✗ ({sa[\"num_fail\"]} failed)'}")
+                      f"threshold |error|<0.05): {sa_status}")
                 for r in sa["results"]:
                     flag = '✓' if r['support_accuracy_pass'] else '✗'
                     print(f"    {flag} itemset={r['itemset']}  "
