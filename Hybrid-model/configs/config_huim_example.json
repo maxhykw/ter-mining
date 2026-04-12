@@ -4,7 +4,10 @@
   "llm": {
     "provider": "deepseek",
     "domain": "electronics_retail",
-    "generate_names": true
+    "generate_names": true,
+    "generate_patterns": false,
+    "num_patterns": 5,
+    "print_patterns_with_names": true
   },
   
   "num_transactions": 1000,

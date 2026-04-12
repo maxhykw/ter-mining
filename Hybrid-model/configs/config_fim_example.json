@@ -4,7 +4,10 @@
   "llm": {
     "provider": "deepseek",
     "domain": "grocery_store",
-    "generate_names": true
+    "generate_names": true,
+    "generate_patterns": true,
+    "num_patterns": 5,
+    "print_patterns_with_names": true
   },
   
   "num_transactions": 1000,
@@ -12,11 +15,7 @@
   "avg_length": 8,
   "density": 0.04,
   
-  "groundtruth": [
-    {"itemset": [3, 17, 42], "target_support": 0.25},
-    {"itemset": [5, 99], "target_support": 0.10},
-    {"itemset": [12, 34, 56], "target_support": 0.15}
-  ],
+  "groundtruth": [],
   
   "pattern_overlap": 0.0,
   "noise_ratio": 0.15,

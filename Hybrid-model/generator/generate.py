@@ -92,12 +92,40 @@ def generate_dataset(
         random_seed=config.statistical.random_seed
     )
     
-    # Initialize pattern embedder
+    # LLM pattern generation: only when groundtruth is empty AND generate_patterns is True
+    # Manual groundtruth always takes priority — if user wrote patterns in config, skip LLM.
+    if config.llm.generate_patterns and len(config.groundtruth) == 0:
+        if verbose:
+            print("\nNo manual groundtruth found — asking LLM to generate patterns...")
+
+        # Item names must exist first so LLM has semantic context
+        semantic_output_for_patterns = semantic_engine.generate()
+        llm_patterns = semantic_engine.generate_patterns(semantic_output_for_patterns.item_names)
+
+        if llm_patterns:
+            config.groundtruth = llm_patterns
+            if verbose:
+                print(f"LLM generated {len(llm_patterns)} patterns:")
+                for p in llm_patterns:
+                    if config.llm.print_patterns_with_names:
+                        item_names = semantic_output_for_patterns.item_names
+                        names = [item_names.get(i, f"item_{i}") for i in p.itemset]
+                        print(f"  {names} (ids={p.itemset}, support={p.target_support})")
+                    else:
+                        print(f"  itemset={p.itemset}, target_support={p.target_support}")
+        else:
+            if verbose:
+                print("Warning: LLM pattern generation returned nothing, proceeding with empty groundtruth.")
+    elif config.llm.generate_patterns and len(config.groundtruth) > 0:
+        if verbose:
+            print("\nManual groundtruth found in config — skipping LLM pattern generation.")
+
+    # Re-initialize pattern embedder with (possibly updated) groundtruth
     pattern_embedder = PatternEmbedder(
         config=config,
         random_seed=config.statistical.random_seed
     )
-    
+
     # Initialize transaction assembler
     assembler = TransactionAssembler(
         config=config,

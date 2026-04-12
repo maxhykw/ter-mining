@@ -66,7 +66,10 @@ class LLMConfig:
     provider: LLMProvider = LLMProvider.OPENAI
     domain: str = "grocery_store"
     generate_names: bool = True
-    
+    generate_patterns: bool = False
+    num_patterns: int = 5
+    print_patterns_with_names: bool = True
+
     @classmethod
     def from_dict(cls, data: Dict) -> "LLMConfig":
         if not data:
@@ -74,7 +77,10 @@ class LLMConfig:
         return cls(
             provider=LLMProvider(data.get("provider", "openai")),
             domain=data.get("domain", "grocery_store"),
-            generate_names=data.get("generate_names", True)
+            generate_names=data.get("generate_names", True),
+            generate_patterns=data.get("generate_patterns", False),
+            num_patterns=data.get("num_patterns", 5),
+            print_patterns_with_names=data.get("print_patterns_with_names", True)
         )
 
 

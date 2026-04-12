@@ -59,6 +59,30 @@ Output ONLY valid JSON in this exact format:
   }}
 }}"""
 
+    PATTERN_GENERATION_PROMPT = """You are an expert in retail shopping behavior for a {domain}.
+
+Given the following items (item_id: item_name):
+{items_sample}
+
+Generate exactly {num_patterns} realistic ground-truth purchasing patterns.
+Each pattern should represent items that customers commonly buy together.
+Choose item IDs only from the list above.
+
+Requirements:
+- Each pattern must contain 2 to 4 item IDs
+- target_support must be a float between 0.05 and 0.40
+- Patterns should be semantically meaningful (e.g., breakfast items, snack combos)
+- No two patterns should be identical
+
+Output ONLY valid JSON in this exact format:
+{{
+  "patterns": [
+    {{"itemset": [1, 4, 7], "target_support": 0.25}},
+    {{"itemset": [2, 9],    "target_support": 0.15}},
+    ...
+  ]
+}}"""
+
     COOCCURRENCE_PROMPT = """Based on these items from a {domain}:
 {items_sample}
 
@@ -228,6 +252,70 @@ Requirements:
             print(f"Warning: LLM co-occurrence generation failed: {e}")
             return []
     
+    def generate_patterns(
+        self,
+        item_names: Dict[int, str]
+    ) -> List:
+        """
+        Generate ground-truth patterns using LLM based on item names.
+
+        Must be called after item names are generated so LLM has semantic context.
+
+        Args:
+            item_names: Dict mapping item_id to item name (from generate())
+
+        Returns:
+            List of GroundTruthPattern objects ready to assign to config.groundtruth
+        """
+        from .config import GroundTruthPattern
+
+        num_patterns = self.llm_config.num_patterns
+
+        # Use up to 80 items in the prompt to avoid token overflow
+        sample_items = dict(list(item_names.items())[:80])
+        items_sample = "\n".join(
+            f"  {item_id}: {name}" for item_id, name in sample_items.items()
+        )
+
+        prompt = self.PATTERN_GENERATION_PROMPT.format(
+            domain=self.domain,
+            items_sample=items_sample,
+            num_patterns=num_patterns
+        )
+
+        try:
+            response = self.client.generate_json(prompt, max_tokens=2000)
+            raw_patterns = response.get("patterns", [])
+
+            valid_item_ids = set(item_names.keys())
+            patterns = []
+
+            for p in raw_patterns:
+                itemset = p.get("itemset", [])
+                target_support = p.get("target_support", 0.1)
+
+                # Validate item IDs
+                itemset = [int(i) for i in itemset if int(i) in valid_item_ids]
+                if len(itemset) < 2:
+                    continue
+
+                # Clamp support to valid range
+                target_support = max(0.05, min(0.40, float(target_support)))
+
+                patterns.append(GroundTruthPattern(
+                    itemset=itemset,
+                    target_support=target_support
+                ))
+
+            if not patterns:
+                print("Warning: LLM returned no valid patterns, falling back to empty list.")
+
+            return patterns
+
+        except Exception as e:
+            print(f"Warning: LLM pattern generation failed: {e}")
+            return []
+
     def save_item_names(self, output: SemanticOutput, path: str) -> None:
         """
         Save item names to JSON file.
