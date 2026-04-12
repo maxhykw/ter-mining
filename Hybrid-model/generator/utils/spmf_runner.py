@@ -309,32 +309,46 @@ class SPMFRunner:
         Returns:
             Tuple of (recall, pattern_details)
         """
-        mined_sets = [frozenset(p["itemset"]) for p in mined_patterns]
-        
+        # Build lookup: frozenset -> full mined pattern dict (for support retrieval)
+        mined_lookup = {frozenset(p["itemset"]): p for p in mined_patterns}
+
         found = 0
         details = []
-        
+
         for gt in ground_truth:
             gt_set = frozenset(gt["itemset"])
-            is_found = gt_set in mined_sets
-            
+            mined = mined_lookup.get(gt_set)
+            is_found = mined is not None
+
             if is_found:
                 found += 1
-            
+
             detail = {
                 "itemset": gt["itemset"],
                 "found": is_found
             }
-            
+
             if is_huim:
                 detail["target_utility"] = gt.get("target_utility", 0)
+                if mined:
+                    detail["mined_utility"] = mined.get("utility", 0)
             else:
-                detail["target_support"] = gt.get("target_support", 0)
-            
+                target_support = gt.get("target_support", 0)
+                detail["target_support"] = target_support
+                if mined:
+                    mined_support = mined.get("support", 0)
+                    detail["mined_support"] = mined_support
+                    detail["support_error"] = abs(mined_support - target_support)
+                    detail["support_accuracy_pass"] = detail["support_error"] < 0.05
+                else:
+                    detail["mined_support"] = 0.0
+                    detail["support_error"] = target_support
+                    detail["support_accuracy_pass"] = False
+
             details.append(detail)
-        
+
         recall = found / len(ground_truth) if ground_truth else 0
-        
+
         return recall, details
 
 

@@ -63,6 +63,7 @@ class GroundTruthValidation:
     """Step 3: Ground-truth validation results."""
     fim_patterns: Optional[List[Dict]] = None
     fim_recall: Optional[Dict] = None
+    fim_support_accuracy: Optional[Dict] = None   # |actual - target| < 0.05 per pattern
     huim_huis: Optional[List[Dict]] = None
     huim_recall: Optional[Dict] = None
     decoupling_table: Optional[Dict] = None
@@ -411,49 +412,84 @@ class Validator:
         Returns:
             Tuple of (GroundTruthValidation, list of figure paths)
         """
-        if not self.spmf_runner:
-            return GroundTruthValidation(
-                overall_pass=True,
-                fim_recall={"error": "SPMF not available"}
-            ), []
-        
         result = GroundTruthValidation()
         figures = []
 
         # FIM validation (only for FIM mode, HUIM format is incompatible with FP-Growth)
         if config.groundtruth and config.mode == Mode.FIM:
-            # Compute minimum support threshold
-            min_support = min(p.target_support for p in config.groundtruth) - 0.05
-            min_support = max(0.01, min_support)
-            
-            # Run FP-Growth
-            fim_result = self.spmf_runner.run_fim(
-                dataset_path=dataset_path,
-                min_support=min_support,
-                algorithm="fpgrowth"
-            )
-            
-            if fim_result["success"]:
-                # Compute recall
-                gt_patterns = [
-                    {"itemset": p.itemset, "target_support": p.target_support}
-                    for p in config.groundtruth
-                ]
-                recall, details = self.spmf_runner.compute_recall(
-                    mined_patterns=fim_result["patterns"],
-                    ground_truth=gt_patterns,
-                    is_huim=False
+
+            # --- Non-SPMF check: support accuracy from _groundtruth.json ---
+            # Read actual_support stored at generation time and check |actual - target| < 0.05
+            base_path = dataset_path.replace('.dat', '')
+            gt_json_path = f"{base_path}_groundtruth.json"
+            support_accuracy_results = []
+
+            if os.path.exists(gt_json_path):
+                with open(gt_json_path, 'r') as f:
+                    gt_json = json.load(f)
+                for p in gt_json.get("patterns", []):
+                    actual = p.get("actual_support", None)
+                    target = p.get("target_support", 0)
+                    if actual is not None:
+                        error = abs(actual - target)
+                        support_accuracy_results.append({
+                            "itemset": p["itemset"],
+                            "target_support": target,
+                            "actual_support": actual,
+                            "support_error": round(error, 4),
+                            "support_accuracy_pass": error < 0.05
+                        })
+
+            all_support_pass = all(
+                r["support_accuracy_pass"] for r in support_accuracy_results
+            ) if support_accuracy_results else True
+
+            result.fim_patterns = support_accuracy_results if support_accuracy_results else None
+            result.fim_support_accuracy = {
+                "results": support_accuracy_results,
+                "all_pass": all_support_pass,
+                "num_fail": sum(
+                    1 for r in support_accuracy_results if not r["support_accuracy_pass"]
                 )
-                
-                result.fim_patterns = details
-                result.fim_recall = {
-                    "value": round(recall, 3),
-                    "threshold": self.THRESHOLDS["recall_min"],
-                    "pass": recall >= self.THRESHOLDS["recall_min"],
-                    "num_mined": fim_result["num_patterns"]
-                }
+            }
+
+            # --- SPMF check: Recall via FP-Growth ---
+            if self.spmf_runner:
+                min_support = min(p.target_support for p in config.groundtruth) - 0.05
+                min_support = max(0.01, min_support)
+
+                fim_result = self.spmf_runner.run_fim(
+                    dataset_path=dataset_path,
+                    min_support=min_support,
+                    algorithm="fpgrowth"
+                )
+
+                if fim_result["success"]:
+                    gt_patterns = [
+                        {"itemset": p.itemset, "target_support": p.target_support}
+                        for p in config.groundtruth
+                    ]
+                    recall, details = self.spmf_runner.compute_recall(
+                        mined_patterns=fim_result["patterns"],
+                        ground_truth=gt_patterns,
+                        is_huim=False
+                    )
+
+                    # Merge mined support info into fim_patterns
+                    result.fim_patterns = details
+                    result.fim_recall = {
+                        "value": round(recall, 3),
+                        "threshold": self.THRESHOLDS["recall_min"],
+                        "pass": recall >= self.THRESHOLDS["recall_min"],
+                        "num_mined": fim_result["num_patterns"],
+                        "support_accuracy_pass": all(
+                            d.get("support_accuracy_pass", True) for d in details
+                        )
+                    }
+                else:
+                    result.fim_recall = {"error": fim_result.get("error", "Unknown error")}
             else:
-                result.fim_recall = {"error": fim_result.get("error", "Unknown error")}
+                result.fim_recall = {"error": "SPMF not available — only support accuracy checked"}
         
         # HUIM validation
         if config.mode == Mode.HUIM and config.huim and config.huim.ground_truth_huis:
@@ -522,13 +558,15 @@ class Validator:
         
         # Overall pass
         result.overall_pass = True
+        if result.fim_support_accuracy:
+            result.overall_pass = result.overall_pass and result.fim_support_accuracy["all_pass"]
         if result.fim_recall and "pass" in result.fim_recall:
             result.overall_pass = result.overall_pass and result.fim_recall["pass"]
         if result.huim_recall and "pass" in result.huim_recall:
             result.overall_pass = result.overall_pass and result.huim_recall["pass"]
         if result.decoupling_table:
             result.overall_pass = result.overall_pass and result.decoupling_table["pass"]
-        
+
         return result, figures
     
     def validate_full(

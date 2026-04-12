@@ -111,7 +111,12 @@ class StatisticalModel:
             total_occurrences=actual_total_items,
             min_count=1
         )
-        
+
+        # Shuffle frequencies so that high-frequency is not always tied to low item IDs.
+        # Without this, item_1 is always the most frequent, making LLM-chosen patterns
+        # (which tend to include low-ID items) systematically over-represented.
+        np.random.shuffle(item_frequencies)
+
         # Compute sampling weights from frequencies
         item_weights = item_frequencies / item_frequencies.sum()
         

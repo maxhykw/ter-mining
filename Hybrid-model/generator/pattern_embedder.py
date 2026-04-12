@@ -84,27 +84,38 @@ class PatternEmbedder:
         )
     
     def _assign_disjoint(
-        self, 
+        self,
         pattern_indices: List[int]
     ) -> Dict[Tuple[int, ...], List[int]]:
         """Assign patterns with no overlap."""
+        # Pre-check: total required transactions must not exceed available pool
+        total_required = sum(
+            int(self.num_transactions * p.target_support)
+            for p in self.patterns
+        )
+        available_count = len(pattern_indices)
+        if total_required > available_count:
+            total_support = sum(p.target_support for p in self.patterns)
+            max_allowed = round(1.0 - self.noise_ratio, 4)
+            raise ValueError(
+                f"Transaction pool exhausted: patterns require {total_required} transactions "
+                f"but only {available_count} are available (noise_ratio={self.noise_ratio}).\n"
+                f"Total target_support sum = {total_support:.3f}, "
+                f"max allowed = {max_allowed} (= 1 - noise_ratio).\n"
+                f"Reduce target_support values or num_patterns."
+            )
+
         assignments: Dict[Tuple[int, ...], List[int]] = {}
         available = list(pattern_indices)
         np.random.shuffle(available)
-        
+
         pointer = 0
         for pattern in self.patterns:
             itemset = tuple(pattern.itemset)
             target_count = int(self.num_transactions * pattern.target_support)
-            
-            # Take from available pool
-            n_to_take = min(target_count, len(available) - pointer)
-            if n_to_take > 0:
-                assignments[itemset] = available[pointer:pointer + n_to_take]
-                pointer += n_to_take
-            else:
-                assignments[itemset] = []
-        
+            assignments[itemset] = available[pointer:pointer + target_count]
+            pointer += target_count
+
         return assignments
     
     def _assign_overlapping(

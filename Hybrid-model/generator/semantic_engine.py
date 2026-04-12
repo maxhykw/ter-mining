@@ -71,6 +71,7 @@ Choose item IDs only from the list above.
 Requirements:
 - Each pattern must contain 2 to 4 item IDs
 - target_support must be a float between 0.05 and 0.40
+- The SUM of all target_support values must be strictly less than {max_total_support:.2f}
 - Patterns should be semantically meaningful (e.g., breakfast items, snack combos)
 - No two patterns should be identical
 
@@ -270,6 +271,11 @@ Requirements:
         from .config import GroundTruthPattern
 
         num_patterns = self.llm_config.num_patterns
+        noise_ratio = self.config.noise_ratio
+
+        # Max total support LLM is allowed to use (leave room for noise transactions)
+        # Use 0.90 of available space as safety margin
+        max_total_support = (1.0 - noise_ratio) * 0.90
 
         # Use up to 80 items in the prompt to avoid token overflow
         sample_items = dict(list(item_names.items())[:80])
@@ -280,7 +286,8 @@ Requirements:
         prompt = self.PATTERN_GENERATION_PROMPT.format(
             domain=self.domain,
             items_sample=items_sample,
-            num_patterns=num_patterns
+            num_patterns=num_patterns,
+            max_total_support=max_total_support
         )
 
         try:
@@ -309,6 +316,21 @@ Requirements:
 
             if not patterns:
                 print("Warning: LLM returned no valid patterns, falling back to empty list.")
+                return []
+
+            # Post-processing: if LLM ignored the constraint, scale down proportionally
+            total_support = sum(p.target_support for p in patterns)
+            if total_support > max_total_support:
+                print(f"Warning: LLM total support {total_support:.3f} exceeds limit "
+                      f"{max_total_support:.3f} — scaling down proportionally.")
+                scale = max_total_support / total_support
+                patterns = [
+                    GroundTruthPattern(
+                        itemset=p.itemset,
+                        target_support=round(p.target_support * scale, 3)
+                    )
+                    for p in patterns
+                ]
 
             return patterns
 

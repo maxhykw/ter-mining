@@ -45,9 +45,38 @@ def validate_dataset(
     # Load configuration
     if verbose:
         print(f"Loading configuration from {config_path}...")
-    
+
     config = GeneratorConfig.from_json(config_path)
-    
+
+    # If groundtruth is empty (e.g. LLM-generated patterns), load from _groundtruth.json
+    if not config.groundtruth:
+        base_path = dataset_path.replace('.dat', '')
+        gt_path = f"{base_path}_groundtruth.json"
+        if os.path.exists(gt_path):
+            with open(gt_path, 'r') as f:
+                gt_data = json.load(f)
+
+            from generator.config import GroundTruthPattern, GroundTruthHUI
+            # FIM patterns
+            for p in gt_data.get("patterns", []):
+                config.groundtruth.append(GroundTruthPattern(
+                    itemset=p["itemset"],
+                    target_support=p["target_support"]
+                ))
+            # HUIM patterns (also populate huim.ground_truth_huis if present)
+            if config.huim and not config.huim.ground_truth_huis:
+                for h in gt_data.get("huis", []):
+                    config.huim.ground_truth_huis.append(GroundTruthHUI(
+                        itemset=h["itemset"],
+                        target_utility=h["target_utility"]
+                    ))
+
+            if verbose and config.groundtruth:
+                print(f"Loaded {len(config.groundtruth)} patterns from {gt_path}")
+        else:
+            if verbose:
+                print(f"Warning: groundtruth is empty and no {gt_path} found — Step 3 will be skipped.")
+
     # Load profits if HUIM
     profits = None
     if config.mode == Mode.HUIM:
@@ -164,6 +193,19 @@ def validate_dataset(
         )
         
         if verbose:
+            # Support accuracy check (no SPMF needed)
+            if step3.fim_support_accuracy:
+                sa = step3.fim_support_accuracy
+                print(f"  Support accuracy ({len(sa['results'])} patterns, "
+                      f"threshold |error|<0.05): "
+                      f"{'✓' if sa['all_pass'] else f'✗ ({sa[\"num_fail\"]} failed)'}")
+                for r in sa["results"]:
+                    flag = '✓' if r['support_accuracy_pass'] else '✗'
+                    print(f"    {flag} itemset={r['itemset']}  "
+                          f"target={r['target_support']}  "
+                          f"actual={r['actual_support']}  "
+                          f"error={r['support_error']}")
+
             if step3.fim_recall:
                 if "error" in step3.fim_recall:
                     print(f"  FIM Recall: {step3.fim_recall['error']}")
