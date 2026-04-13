@@ -1,5 +1,37 @@
+PROJECT_DESIGN.md
+README_LOCAL.md
+TER_DS.md
+
+
+# Python
 __pycache__/
 *.pyc
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
 
-statistical-model/datasets/
-statistical-model/results/figures/
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+# datasets/
+# experiments/results/
+# *.dat
+*.log
+
+# API keys (keep template only)
+# configs/api_keys.yaml
+
+# Large files
+# lib/spmf.jar
