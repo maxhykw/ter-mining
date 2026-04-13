@@ -303,7 +303,7 @@ class APIKeysConfig:
     @classmethod
     def from_yaml(cls, path: Union[str, Path]) -> "APIKeysConfig":
         """Load API keys from YAML file."""
-        with open(path, 'r') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             data = yaml.safe_load(f)
         
         openai = data.get("openai", {})
