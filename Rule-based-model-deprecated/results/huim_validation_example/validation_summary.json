@@ -1,0 +1,274 @@
+{
+  "dataset": "results/huim_validation_example/generated/demo_huim.dat",
+  "groundtruth": {
+    "mode": "huim",
+    "dataset_name": "demo_huim",
+    "num_transactions": 1200,
+    "num_items": 220,
+    "avg_length": 8.8,
+    "density": 0.04,
+    "noise_ratio": 0.18,
+    "freq_support_threshold": 0.1,
+    "patterns": [
+      {
+        "name": "X1",
+        "itemset": [
+          3,
+          17,
+          44
+        ],
+        "target_support": 0.24,
+        "role": "frequent_low_utility",
+        "target_utility": 3200
+      },
+      {
+        "name": "X2",
+        "itemset": [
+          5,
+          42,
+          99
+        ],
+        "target_support": 0.16,
+        "role": "frequent_high_utility",
+        "target_utility": 14000
+      },
+      {
+        "name": "X3",
+        "itemset": [
+          8,
+          57
+        ],
+        "target_support": 0.08,
+        "role": "rare_high_utility",
+        "target_utility": 12000
+      },
+      {
+        "name": "X4",
+        "itemset": [
+          61,
+          77,
+          88
+        ],
+        "target_support": 0.06,
+        "role": "normal",
+        "target_utility": null
+      }
+    ],
+    "huim": {
+      "min_utility_threshold": 6000,
+      "frequency_threshold": 0.1,
+      "patterns": [
+        {
+          "name": "X1",
+          "itemset": [
+            3,
+            17,
+            44
+          ],
+          "role": "frequent_low_utility",
+          "support_count": 288,
+          "measured_support": 0.24,
+          "utility": 2906,
+          "is_hui": false,
+          "is_frequent": true,
+          "target_utility": 3200
+        },
+        {
+          "name": "X2",
+          "itemset": [
+            5,
+            42,
+            99
+          ],
+          "role": "frequent_high_utility",
+          "support_count": 192,
+          "measured_support": 0.16,
+          "utility": 168025,
+          "is_hui": true,
+          "is_frequent": true,
+          "target_utility": 14000
+        },
+        {
+          "name": "X3",
+          "itemset": [
+            8,
+            57
+          ],
+          "role": "rare_high_utility",
+          "support_count": 96,
+          "measured_support": 0.08,
+          "utility": 82935,
+          "is_hui": true,
+          "is_frequent": false,
+          "target_utility": 12000
+        },
+        {
+          "name": "X4",
+          "itemset": [
+            61,
+            77,
+            88
+          ],
+          "role": "normal",
+          "support_count": 72,
+          "measured_support": 0.06,
+          "utility": 792,
+          "is_hui": false,
+          "is_frequent": false,
+          "target_utility": null
+        }
+      ],
+      "decoupling_table": {
+        "HUI_and_Frequent": 1,
+        "HUI_and_NotFrequent": 1,
+        "NotHUI_and_Frequent": 1,
+        "NotHUI_and_NotFrequent": 1
+      },
+      "profit_distribution": "power_law",
+      "profit_range": [
+        1,
+        100
+      ],
+      "quantity_distribution": "uniform",
+      "quantity_range": [
+        1,
+        6
+      ],
+      "max_quantity": 10,
+      "decouple_ratio": 0.3
+    }
+  },
+  "structural_validation": {
+    "requested_num_transactions": 1200,
+    "actual_num_transactions": 1200,
+    "num_transactions_rel_error": 0.0,
+    "requested_num_items": 220,
+    "actual_num_items": 220,
+    "num_items_rel_error": 0.0,
+    "requested_avg_length": 8.8,
+    "actual_avg_length": 8.8,
+    "avg_length_rel_error": 0.0,
+    "requested_density": 0.04,
+    "actual_density": 0.04,
+    "density_rel_error": 0.0,
+    "total_utility": 468199,
+    "profit_table_integrity_missing": 0,
+    "plot_support_alpha": 1.8776544340352908,
+    "plot_length_skewness": 1.1378463034377606
+  },
+  "statistical_validation": {
+    "support_power_law_alpha": 1.8776544340352908,
+    "length_skewness": 1.1378463034377606,
+    "top_10pct_profit_share": 0.7357237715803453,
+    "top_10pct_utility_share": 0.9747927697410717
+  },
+  "direct_ground_truth_check": {
+    "rows": [
+      {
+        "name": "X1",
+        "itemset": [
+          3,
+          17,
+          44
+        ],
+        "target_support": 0.24,
+        "measured_support": 0.24,
+        "absolute_support_error": 0.0,
+        "utility": 2906,
+        "role": "frequent_low_utility",
+        "target_utility": 3200
+      },
+      {
+        "name": "X2",
+        "itemset": [
+          5,
+          42,
+          99
+        ],
+        "target_support": 0.16,
+        "measured_support": 0.16,
+        "absolute_support_error": 0.0,
+        "utility": 168025,
+        "role": "frequent_high_utility",
+        "target_utility": 14000
+      },
+      {
+        "name": "X3",
+        "itemset": [
+          8,
+          57
+        ],
+        "target_support": 0.08,
+        "measured_support": 0.08,
+        "absolute_support_error": 0.0,
+        "utility": 82935,
+        "role": "rare_high_utility",
+        "target_utility": 12000
+      },
+      {
+        "name": "X4",
+        "itemset": [
+          61,
+          77,
+          88
+        ],
+        "target_support": 0.06,
+        "measured_support": 0.06,
+        "absolute_support_error": 0.0,
+        "utility": 792,
+        "role": "normal",
+        "target_utility": null
+      }
+    ]
+  },
+  "reproducibility": {
+    "actual_avg_length": {
+      "mean": 8.800333333333333,
+      "std": 0.00040824829046349174,
+      "coefficient_of_variation": 4.639009398850329e-05
+    },
+    "actual_density": {
+      "mean": 0.040001515151515156,
+      "std": 1.8556740475640454e-06,
+      "coefficient_of_variation": 4.639009398857126e-05
+    },
+    "actual_num_items": {
+      "mean": 220.0,
+      "std": 0.0,
+      "coefficient_of_variation": 0.0
+    },
+    "actual_num_transactions": {
+      "mean": 1200.0,
+      "std": 0.0,
+      "coefficient_of_variation": 0.0
+    },
+    "length_skewness": {
+      "mean": 1.1097807545835683,
+      "std": 0.030299736541066376,
+      "coefficient_of_variation": 0.02730245268349061
+    },
+    "support_power_law_alpha": {
+      "mean": 1.8986590917251658,
+      "std": 0.01807036726653328,
+      "coefficient_of_variation": 0.009517436460967895
+    },
+    "top_10pct_profit_share": {
+      "mean": 0.7413333722459237,
+      "std": 0.00459053766297032,
+      "coefficient_of_variation": 0.0061922717023556485
+    },
+    "top_10pct_utility_share": {
+      "mean": 0.9594593605799464,
+      "std": 0.008206656816774347,
+      "coefficient_of_variation": 0.008553417845456032
+    }
+  },
+  "mining_validation": {},
+  "profits": "results/huim_validation_example/generated/demo_huim_profits.txt",
+  "decoupling_table": {
+    "HUI_and_Frequent": 1,
+    "HUI_and_NotFrequent": 1,
+    "NotHUI_and_Frequent": 1,
+    "NotHUI_and_NotFrequent": 1
+  }
+}

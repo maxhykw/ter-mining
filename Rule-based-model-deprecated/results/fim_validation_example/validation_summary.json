@@ -1,0 +1,158 @@
+{
+  "dataset": "results/fim_validation_example/generated/demo_fim.dat",
+  "groundtruth": {
+    "mode": "fim",
+    "dataset_name": "demo_fim",
+    "num_transactions": 1200,
+    "num_items": 200,
+    "avg_length": 8.0,
+    "density": 0.04,
+    "noise_ratio": 0.15,
+    "freq_support_threshold": 0.1,
+    "patterns": [
+      {
+        "name": "X1",
+        "itemset": [
+          3,
+          17,
+          42
+        ],
+        "target_support": 0.22,
+        "role": "normal",
+        "target_utility": null
+      },
+      {
+        "name": "X2",
+        "itemset": [
+          5,
+          42,
+          99
+        ],
+        "target_support": 0.16,
+        "role": "normal",
+        "target_utility": null
+      },
+      {
+        "name": "X3",
+        "itemset": [
+          8,
+          57
+        ],
+        "target_support": 0.09,
+        "role": "normal",
+        "target_utility": null
+      },
+      {
+        "name": "X4",
+        "itemset": [
+          61,
+          77,
+          88
+        ],
+        "target_support": 0.06,
+        "role": "normal",
+        "target_utility": null
+      }
+    ]
+  },
+  "structural_validation": {
+    "requested_num_transactions": 1200,
+    "actual_num_transactions": 1200,
+    "num_transactions_rel_error": 0.0,
+    "requested_num_items": 200,
+    "actual_num_items": 200,
+    "num_items_rel_error": 0.0,
+    "requested_avg_length": 8.0,
+    "actual_avg_length": 8.000833333333333,
+    "avg_length_rel_error": 0.00010416666666657193,
+    "requested_density": 0.04,
+    "actual_density": 0.04000416666666667,
+    "density_rel_error": 0.0001041666666666552,
+    "plot_support_alpha": 1.9016451189138965,
+    "plot_length_skewness": 1.0090708173203033
+  },
+  "statistical_validation": {
+    "support_power_law_alpha": 1.9016451189138965,
+    "length_skewness": 1.0090708173203033
+  },
+  "direct_ground_truth_check": {
+    "rows": [
+      {
+        "name": "X1",
+        "itemset": [
+          3,
+          17,
+          42
+        ],
+        "target_support": 0.22,
+        "measured_support": 0.22,
+        "absolute_support_error": 0.0
+      },
+      {
+        "name": "X2",
+        "itemset": [
+          5,
+          42,
+          99
+        ],
+        "target_support": 0.16,
+        "measured_support": 0.16,
+        "absolute_support_error": 0.0
+      },
+      {
+        "name": "X3",
+        "itemset": [
+          8,
+          57
+        ],
+        "target_support": 0.09,
+        "measured_support": 0.09,
+        "absolute_support_error": 0.0
+      },
+      {
+        "name": "X4",
+        "itemset": [
+          61,
+          77,
+          88
+        ],
+        "target_support": 0.06,
+        "measured_support": 0.06,
+        "absolute_support_error": 0.0
+      }
+    ]
+  },
+  "reproducibility": {
+    "actual_avg_length": {
+      "mean": 8.000499999999999,
+      "std": 0.00040824829046349174,
+      "coefficient_of_variation": 5.102784706749476e-05
+    },
+    "actual_density": {
+      "mean": 0.0400025,
+      "std": 2.0412414523190905e-06,
+      "coefficient_of_variation": 5.102784706753554e-05
+    },
+    "actual_num_items": {
+      "mean": 200.0,
+      "std": 0.0,
+      "coefficient_of_variation": 0.0
+    },
+    "actual_num_transactions": {
+      "mean": 1200.0,
+      "std": 0.0,
+      "coefficient_of_variation": 0.0
+    },
+    "length_skewness": {
+      "mean": 1.1449186268755365,
+      "std": 0.17884795900925743,
+      "coefficient_of_variation": 0.15621019241981457
+    },
+    "support_power_law_alpha": {
+      "mean": 1.9074263207560116,
+      "std": 0.008195788369734664,
+      "coefficient_of_variation": 0.004296778481323593
+    }
+  },
+  "mining_validation": {}
+}

@@ -1,0 +1,64 @@
+{
+  "mode": "fim",
+  "seed": 42,
+  "dataset_name": "demo_fim",
+  "num_transactions": 1200,
+  "num_items": 200,
+  "avg_length": 8,
+  "density": 0.04,
+  "noise_ratio": 0.15,
+  "freq_support_threshold": 0.1,
+  "length_distribution": {
+    "name": "negative_binomial",
+    "dispersion": 2.6,
+    "min_length": 2
+  },
+  "item_support_distribution": {
+    "name": "zipf",
+    "alpha": 1.9
+  },
+  "pattern_generation": {
+    "auto_generate": false,
+    "overlap": 0.2,
+    "expansion_pool_size": 6,
+    "expansion_strength": 0.6
+  },
+  "ground_truth": [
+    {
+      "name": "X1",
+      "itemset": [3, 17, 42],
+      "target_support": 0.22,
+      "expansion_pool_size": 6,
+      "expansion_strength": 0.68
+    },
+    {
+      "name": "X2",
+      "itemset": [5, 42, 99],
+      "target_support": 0.16,
+      "expansion_pool_size": 5,
+      "expansion_strength": 0.62
+    },
+    {
+      "name": "X3",
+      "itemset": [8, 57],
+      "target_support": 0.09,
+      "expansion_pool_size": 4,
+      "expansion_strength": 0.58
+    },
+    {
+      "name": "X4",
+      "itemset": [61, 77, 88],
+      "target_support": 0.06,
+      "expansion_pool_size": 5,
+      "expansion_strength": 0.55
+    }
+  ],
+  "noise": {
+    "background_alpha": 1.9,
+    "signal_extra_item_prob": 0.25,
+    "noise_transaction_repair": true,
+    "max_repair_attempts": 30
+  },
+  "output_format": "spmf",
+  "output_dir": "datasets/fim/demo_fim"
+}
