@@ -99,22 +99,29 @@ def generate_skewed_lengths(
     if avg_length < min_length:
         raise ValueError(f"avg_length ({avg_length}) must be >= min_length ({min_length})")
     
-    target_mean = avg_length - min_length + 1  # Shift for min_length
-    
+    # target_mean is the desired mean of the raw NB/lognormal/geometric samples
+    # BEFORE applying the min_length offset.
+    # All three branches add (min_length - 1) as offset, so:
+    #   mean(lengths) = target_mean + (min_length - 1) = avg_length
+    #   => target_mean = avg_length - min_length + 1
+    # Note: the original NB branch used "+min_length" (off by 1); that has been
+    # corrected below to "+min_length - 1" to match lognormal and geometric.
+    target_mean = avg_length - min_length + 1  # = avg_length for min_length=1
+
     if distribution == "negative_binomial":
         # Negative binomial: good for right-skewed count data
         # Parameters: r (number of successes), p (probability)
         # Mean = r(1-p)/p, Variance = r(1-p)/p^2
         # Skewness = (2-p)/sqrt(r(1-p))
-        
+
         # Use r=2 for high skewness
         r = 2
         # Solve for p: mean = r(1-p)/p => p = r/(mean + r)
         p = r / (target_mean + r)
         p = max(0.01, min(0.99, p))  # Clamp for numerical stability
-        
+
         lengths = np.random.negative_binomial(r, p, size=num_transactions)
-        lengths = lengths + min_length
+        lengths = lengths + min_length - 1  # same offset as lognormal/geometric
         
     elif distribution == "lognormal":
         # Log-normal: naturally right-skewed

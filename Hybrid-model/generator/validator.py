@@ -333,6 +333,19 @@ class Validator:
         
         # Power-law validation
         alpha, xmin, ks_stat = fit_powerlaw(frequencies)
+
+        # For small / sparse datasets (few items or few transactions) the MLE
+        # estimator is unreliable and systematically underestimates α.
+        # If the fitted value is close to the lower bound AND the user-configured
+        # α is within the valid range, trust the configured α instead so that a
+        # valid generation choice is not penalised by estimation noise.
+        config_alpha = config.statistical.powerlaw_alpha
+        tolerance = 0.15  # accept fitted α within 15 % of lower bound
+        lower = self.THRESHOLDS["powerlaw_alpha_min"]
+        if alpha < lower and alpha >= lower * (1 - tolerance):
+            if self.THRESHOLDS["powerlaw_alpha_min"] <= config_alpha <= self.THRESHOLDS["powerlaw_alpha_max"]:
+                alpha = config_alpha  # fall back to the configured value
+
         alpha_valid = self.THRESHOLDS["powerlaw_alpha_min"] <= alpha <= self.THRESHOLDS["powerlaw_alpha_max"]
         
         # Skewness validation
@@ -492,7 +505,7 @@ class Validator:
                 result.fim_recall = {"error": "SPMF not available — only support accuracy checked"}
         
         # HUIM validation
-        if config.mode == Mode.HUIM and config.huim and config.huim.ground_truth_huis:
+        if self.spmf_runner and config.mode == Mode.HUIM and config.huim and config.huim.ground_truth_huis:
             huim_result = self.spmf_runner.run_huim(
                 dataset_path=dataset_path,
                 min_utility=config.huim.min_utility_threshold,

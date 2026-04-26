@@ -31,10 +31,20 @@ class OpenAIClient(LLMClientBase):
     """OpenAI API client (also compatible with DeepSeek)."""
     
     def __init__(self, api_key: str, base_url: str, model: str):
+        """Initialise the OpenAI-compatible client.
+
+        Args:
+            api_key: Provider API key.
+            base_url: Base URL for the API endpoint (trailing slash is stripped).
+            model: Model identifier string (e.g. ``"gpt-4o"``).
+
+        Raises:
+            ImportError: If the ``openai`` package is not installed.
+        """
         self.api_key = api_key
         self.base_url = base_url.rstrip('/')
         self.model = model
-        
+
         # Import here to avoid hard dependency
         try:
             import openai
@@ -93,9 +103,18 @@ class GeminiClient(LLMClientBase):
     """Google Gemini API client."""
     
     def __init__(self, api_key: str, model: str):
+        """Initialise the Gemini client.
+
+        Args:
+            api_key: Google AI Studio API key.
+            model: Gemini model name (e.g. ``"gemini-pro"``).
+
+        Raises:
+            ImportError: If the ``google-generativeai`` package is not installed.
+        """
         self.api_key = api_key
         self.model = model
-        
+
         try:
             import google.generativeai as genai
             genai.configure(api_key=api_key)
@@ -147,6 +166,12 @@ class MockLLMClient(LLMClientBase):
     """Mock LLM client for testing without API calls."""
     
     def __init__(self, domain: str = "grocery_store"):
+        """Initialise the mock client with a fixed domain vocabulary.
+
+        Args:
+            domain: Domain name used to select item templates
+                (e.g. ``"grocery_store"``).
+        """
         self.domain = domain
         self._item_templates = self._get_item_templates()
     

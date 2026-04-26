@@ -51,6 +51,13 @@ class OFATPlotter:
         results_dir: str = "experiments/results",
         output_dir: str = "experiments/results/figures"
     ):
+        """Initialise the plotter with input/output directories.
+
+        Args:
+            results_dir: Root directory containing JSON experiment result files.
+            output_dir: Directory where generated figures will be saved.
+                Created automatically if it does not exist.
+        """
         self.results_dir = Path(results_dir)
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -390,6 +397,7 @@ class OFATPlotter:
 
 
 def main():
+    """CLI entry point — parse arguments and run the OFAT metric collection pipeline."""
     parser = argparse.ArgumentParser(description="Collect OFAT metrics and generate plots")
     parser.add_argument("--mode", choices=["fim", "huim", "all"], default="all",
                        help="Mode: fim, huim, or all")

@@ -138,51 +138,77 @@ class TransactionAssembler:
     def _trim_to_target_length(self, transactions: List[List[int]]) -> List[List[int]]:
         """
         Adjust transactions to match target average length.
-        
-        Trims long transactions while preserving pattern items.
-        Only trims if current average exceeds target by >10%.
+
+        Trims transactions proportionally while preserving pattern items.
+        Each transaction is scaled by the same factor so the shape (and
+        skewness) of the length distribution is preserved.
         """
-        target_avg = self.config.avg_length
-        current_lengths = np.array([len(t) for t in transactions])
-        current_avg = current_lengths.mean()
-        
-        # Only trim if significantly over target
-        if current_avg <= target_avg * 1.10:
+        # Use density-implied avg_length as the trim target so this is consistent
+        # with how StatisticalModel generates lengths.
+        target_avg = self.config.density * self.config.num_items
+        target_avg = max(2.0, min(target_avg, 30.0))
+
+        current_total = sum(len(t) for t in transactions)
+        target_total = int(round(target_avg * len(transactions)))
+
+        items_to_remove = current_total - target_total
+        if items_to_remove <= 0:
             return transactions
-        
-        # Get pattern items to preserve
+
         pattern_items = self.pattern_embedder.get_pattern_items()
-        
-        # Calculate how much to trim on average
-        excess = current_avg - target_avg
-        
-        result = []
-        for txn in transactions:
-            txn_len = len(txn)
-            
-            # Only trim transactions longer than target
-            if txn_len <= target_avg:
-                result.append(txn)
-                continue
-            
-            # Separate pattern and non-pattern items
-            pattern_in_txn = [i for i in txn if i in pattern_items]
-            non_pattern = [i for i in txn if i not in pattern_items]
-            
-            # Calculate target length for this transaction
-            # Trim proportionally more from longer transactions
-            trim_amount = min(len(non_pattern), int(excess * (txn_len / current_avg)))
-            target_len = max(len(pattern_in_txn), txn_len - trim_amount)
-            non_pattern_to_keep = target_len - len(pattern_in_txn)
-            
-            if non_pattern_to_keep > 0 and non_pattern:
-                # Keep highest-weight (most frequent) items
-                kept_non_pattern = non_pattern[:non_pattern_to_keep]
-            else:
-                kept_non_pattern = []
-            
-            result.append(pattern_in_txn + kept_non_pattern)
-        
+
+        result = [list(t) for t in transactions]
+
+        # Track global occurrence count for every item so we never remove the
+        # last copy of an item (which would drop it from |I| entirely).
+        from collections import Counter
+        global_counts: Counter = Counter(
+            item for txn in result for item in txn
+        )
+
+        # Proportional scaling: shrink each transaction by the same factor
+        # to preserve the distribution shape (skewness is scale-invariant).
+        scale = target_total / current_total
+
+        removed = 0
+        for idx in range(len(result)):
+            if removed >= items_to_remove:
+                break
+            txn = result[idx]
+            target_len = max(1, int(round(len(txn) * scale)))
+            # Remove non-pattern items from the back until we reach target_len
+            while len(txn) > target_len and removed < items_to_remove:
+                removed_one = False
+                for i in range(len(txn) - 1, -1, -1):
+                    item = txn[i]
+                    if item not in pattern_items and global_counts[item] > 1:
+                        txn.pop(i)
+                        global_counts[item] -= 1
+                        removed += 1
+                        removed_one = True
+                        break
+                if not removed_one:
+                    break
+
+        # Second pass: if rounding left a shortfall, remove from random txns
+        if removed < items_to_remove:
+            indices = list(range(len(result)))
+            np.random.shuffle(indices)
+            for idx in indices:
+                if removed >= items_to_remove:
+                    break
+                txn = result[idx]
+                for i in range(len(txn) - 1, -1, -1):
+                    if removed >= items_to_remove:
+                        break
+                    item = txn[i]
+                    if (item not in pattern_items
+                            and global_counts[item] > 1
+                            and len(txn) > 1):
+                        txn.pop(i)
+                        global_counts[item] -= 1
+                        removed += 1
+
         return result
     
     def _default_semantic_output(self) -> SemanticOutput:

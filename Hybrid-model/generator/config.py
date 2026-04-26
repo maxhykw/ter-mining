@@ -39,8 +39,9 @@ class GroundTruthPattern:
     """A single ground-truth pattern to embed."""
     itemset: List[int]
     target_support: float
-    
+
     def __post_init__(self):
+        """Validate itemset is non-empty and support is in (0, 1]."""
         if not self.itemset:
             raise ValueError("Itemset cannot be empty")
         if not 0 < self.target_support <= 1:
@@ -52,8 +53,9 @@ class GroundTruthHUI:
     """A single ground-truth HUI to embed (HUIM only)."""
     itemset: List[int]
     target_utility: int
-    
+
     def __post_init__(self):
+        """Validate itemset is non-empty and target_utility is positive."""
         if not self.itemset:
             raise ValueError("Itemset cannot be empty")
         if self.target_utility <= 0:
@@ -72,6 +74,14 @@ class LLMConfig:
 
     @classmethod
     def from_dict(cls, data: Dict) -> "LLMConfig":
+        """Construct LLMConfig from a plain dictionary.
+
+        Args:
+            data: Raw dict (e.g. parsed from JSON). Missing keys use defaults.
+
+        Returns:
+            A new LLMConfig instance.
+        """
         if not data:
             return cls()
         return cls(
@@ -92,11 +102,20 @@ class StatisticalConfig:
     random_seed: Optional[int] = None
     
     def __post_init__(self):
+        """Validate powerlaw_alpha is within allowed range [1.0, 4.0]."""
         if not 1.0 <= self.powerlaw_alpha <= 4.0:
             raise ValueError(f"powerlaw_alpha should be in [1.0, 4.0], got {self.powerlaw_alpha}")
-    
+
     @classmethod
     def from_dict(cls, data: Dict) -> "StatisticalConfig":
+        """Construct StatisticalConfig from a plain dictionary.
+
+        Args:
+            data: Raw dict parsed from JSON. Missing keys use defaults.
+
+        Returns:
+            A new StatisticalConfig instance.
+        """
         if not data:
             return cls()
         return cls(
@@ -118,6 +137,7 @@ class HUIMConfig:
     ground_truth_huis: List[GroundTruthHUI] = field(default_factory=list)
     
     def __post_init__(self):
+        """Validate profit/quantity ranges and decouple_ratio."""
         if self.profit_range[0] >= self.profit_range[1]:
             raise ValueError("profit_range[0] must be < profit_range[1]")
         if self.quantity_range[0] >= self.quantity_range[1]:
@@ -127,6 +147,14 @@ class HUIMConfig:
     
     @classmethod
     def from_dict(cls, data: Dict) -> Optional["HUIMConfig"]:
+        """Construct HUIMConfig from a plain dictionary, or return None if empty.
+
+        Args:
+            data: Raw dict parsed from JSON. Returns None when data is falsy.
+
+        Returns:
+            A new HUIMConfig instance, or None.
+        """
         if not data:
             return None
         
@@ -183,6 +211,7 @@ class GeneratorConfig:
     output_path: str = "datasets/"
     
     def __post_init__(self):
+        """Validate all structural parameters and require huim config in HUIM mode."""
         # Validate structural parameters
         if not 100 <= self.num_transactions <= 100000:
             raise ValueError(f"num_transactions should be in [100, 100000], got {self.num_transactions}")
@@ -230,7 +259,7 @@ class GeneratorConfig:
     @classmethod
     def from_json(cls, path: Union[str, Path]) -> "GeneratorConfig":
         """Load configuration from JSON file."""
-        with open(path, 'r') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         return cls.from_dict(data)
     
@@ -280,7 +309,7 @@ class GeneratorConfig:
     
     def to_json(self, path: Union[str, Path]) -> None:
         """Save configuration to JSON file."""
-        with open(path, 'w') as f:
+        with open(path, 'w', encoding='utf-8') as f:
             json.dump(self.to_dict(), f, indent=2)
 
 

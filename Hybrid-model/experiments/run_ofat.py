@@ -535,6 +535,7 @@ class OFATExperimentRunner:
 
 
 def main():
+    """CLI entry point — parse arguments and execute OFAT experiments."""
     parser = argparse.ArgumentParser(description="Run OFAT experiments")
     parser.add_argument("--mode", choices=["fim", "huim"], required=True,
                        help="Experiment mode")
