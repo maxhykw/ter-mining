@@ -247,3 +247,36 @@ Manual groundtruth always takes priority over LLM generation.
 
 
 
+## Backend
+
+```bash
+pip install -r requirements.txt
+
+# Run from the project root (Hybrid-model/)
+uvicorn backend.main:app --reload --port 8000
+
+```
+- Swagger UI: <http://localhost:8000/docs>
+- ReDoc:       <http://localhost:8000/redoc>
+
+
+
+## Frontend
+
+- Node.js ≥ 18  
+- The backend must be running on port 8000 (see `backend/README.md`)
+
+### 1. Install dependencies
+
+```bash
+cd frontend
+npm install
+```
+
+### 2. Start the development server
+
+```bash
+npm run dev
+```
+
+The app is available at <http://localhost:5173>.
