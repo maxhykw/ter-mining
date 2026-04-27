@@ -166,11 +166,22 @@ class OFATExperimentRunner:
             
             # Generate dataset
             dataset_path = self._generate_dataset(config, value_str, dimension, mode, dataset_dir)
-            
+
             if dataset_path is None:
                 print(f"  ⚠ Failed to generate dataset for {dimension}={value}")
                 continue
-            
+
+            # For HUIM, determine the utility threshold to pass to the miner.
+            # For the utility_threshold dimension the OFAT value IS the threshold;
+            # for all other HUIM dimensions use the fixed threshold from config.
+            if mode == "huim":
+                if dimension == "utility_threshold":
+                    huim_min_utility = int(value)
+                else:
+                    huim_min_utility = config.get("huim", {}).get("min_utility_threshold", 3000)
+            else:
+                huim_min_utility = None
+
             # Run experiments for each algorithm and threshold
             for algorithm in dim_info["algorithms"]:
                 for threshold in self.support_thresholds:
@@ -181,7 +192,8 @@ class OFATExperimentRunner:
                         support_threshold=threshold,
                         dimension=dimension,
                         value=value,
-                        mode=mode
+                        mode=mode,
+                        huim_min_utility=huim_min_utility
                     )
                     all_results.extend(results)
         
@@ -262,16 +274,16 @@ class OFATExperimentRunner:
         support_threshold: float,
         dimension: str,
         value: Any,
-        mode: str
+        mode: str,
+        huim_min_utility: Optional[int] = None
     ) -> List[ExperimentResult]:
         """Run a single experiment configuration multiple times."""
         results = []
-        
+
         for run_idx in range(self.num_runs):
             print(f"    Running {algorithm} @ {support_threshold:.0%} (run {run_idx + 1}/{self.num_runs})...")
-            
+
             if self.spmf_runner is None:
-                # Mock results when SPMF not available
                 result = self._mock_experiment_result(
                     dimension, value, algorithm, support_threshold,
                     run_idx, dataset_path, groundtruth_path
@@ -279,11 +291,12 @@ class OFATExperimentRunner:
             else:
                 result = self._run_spmf_experiment(
                     dataset_path, groundtruth_path, algorithm,
-                    support_threshold, dimension, value, run_idx, mode
+                    support_threshold, dimension, value, run_idx, mode,
+                    huim_min_utility=huim_min_utility
                 )
-            
+
             results.append(result)
-        
+
         return results
     
     def _run_spmf_experiment(
@@ -295,14 +308,15 @@ class OFATExperimentRunner:
         dimension: str,
         value: Any,
         run_idx: int,
-        mode: str
+        mode: str,
+        huim_min_utility: Optional[int] = None
     ) -> ExperimentResult:
         """Run experiment using SPMF."""
         output_path = dataset_path.replace(".dat", f"_{algorithm}_{support_threshold:.2f}_output.txt")
-        
+
         # Run algorithm
         start_time = time.time()
-        
+
         if mode == "fim":
             success = self.spmf_runner.run_fim_algorithm(
                 algorithm=algorithm,
@@ -311,14 +325,16 @@ class OFATExperimentRunner:
                 min_support=support_threshold
             )
         else:
-            # For HUIM, support_threshold is utility threshold
+            # For HUIM use the pre-computed absolute utility threshold.
+            # huim_min_utility is either the config's min_utility_threshold
+            # (fixed dimensions) or the OFAT value itself (utility_threshold dim).
             profits_path = dataset_path.replace(".dat", "_profits.txt")
             success = self.spmf_runner.run_huim_algorithm(
                 algorithm=algorithm,
                 input_path=dataset_path,
                 output_path=output_path,
                 profits_path=profits_path,
-                min_utility=int(support_threshold * 1000)  # Convert to absolute utility
+                min_utility=huim_min_utility if huim_min_utility is not None else 3000
             )
         
         runtime_ms = (time.time() - start_time) * 1000

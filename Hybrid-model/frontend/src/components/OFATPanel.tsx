@@ -19,14 +19,16 @@ const PALETTE = [
 ];
 
 const DIM_LABELS: Record<string, string> = {
-  density:      'Density ρ',
-  size:         'Size |D|',
-  avg_length:   'Avg Length l̄',
-  noise:        'Noise η',
-  decouple_ratio: 'Decoupling Ratio rᵤ',
-  max_quantity: 'Max Quantity Q_max',
-  vocabulary:   'Vocabulary |I|',
-  num_patterns: 'Planted Patterns P',
+  density:           'Density ρ',
+  size:              'Size |D|',
+  avg_length:        'Avg Length l̄',
+  noise:             'Noise η',
+  decouple_ratio:    'Decoupling Ratio rᵤ',
+  max_quantity:      'Max Quantity Q_max',
+  utility_threshold: 'Utility Threshold δ',
+  profit_variance:   'Profit Distribution',
+  vocabulary:        'Vocabulary |I|',
+  num_patterns:      'Planted Patterns P',
 };
 
 // ── Chart helpers ─────────────────────────────────────────────────────────────
@@ -34,29 +36,46 @@ const DIM_LABELS: Record<string, string> = {
 interface Series { key: string; label: string; color: string }
 interface ChartPoint { x: number | string; [k: string]: number | string | null }
 
-function buildJobCharts(rows: OFATJobRow[]) {
-  const comboSet = new Map<string, { algorithm: string; threshold: number }>();
+function buildJobCharts(rows: OFATJobRow[], mode: 'fim' | 'huim') {
+  // FIM sweeps multiple support thresholds per variant → group series by
+  // (algorithm, threshold). HUIM derives an adaptive utility threshold per
+  // variant, so threshold itself varies along x — group series by algorithm
+  // alone, otherwise every variant becomes its own single-point series.
+  const useThreshold = mode === 'fim';
+
+  const comboSet = new Map<string, { algorithm: string; threshold: number | null }>();
   rows.forEach((r) => {
-    const k = `${r.algorithm}@${r.support_threshold}`;
-    if (!comboSet.has(k)) comboSet.set(k, { algorithm: r.algorithm, threshold: r.support_threshold });
+    const k = useThreshold ? `${r.algorithm}@${r.support_threshold}` : r.algorithm;
+    if (!comboSet.has(k)) {
+      comboSet.set(k, { algorithm: r.algorithm, threshold: useThreshold ? r.support_threshold : null });
+    }
   });
 
   const series: Series[] = [...comboSet.entries()].map(([k, { algorithm, threshold }], i) => ({
     key:   k,
-    label: `${algorithm} θ=${threshold}`,
+    label: useThreshold ? `${algorithm} θ=${threshold}` : algorithm,
     color: PALETTE[i % PALETTE.length],
   }));
 
-  const xVals = [...new Set(rows.map((r) => r.value))].sort((a, b) => Number(a) - Number(b));
+  const xVals = [...new Set(rows.map((r) => r.value))].sort((a, b) => {
+    const na = Number(a), nb = Number(b);
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+    return String(a).localeCompare(String(b));
+  });
 
   function pts(getter: (r: OFATJobRow) => number | null): ChartPoint[] {
     return xVals.map((xv) => {
       const pt: ChartPoint = { x: xv };
       series.forEach(({ key }) => {
-        const [alg, thr] = key.split('@');
-        const row = rows.find(
-          (r) => r.value === xv && r.algorithm === alg && String(r.support_threshold) === thr
-        );
+        let row: OFATJobRow | undefined;
+        if (useThreshold) {
+          const [alg, thr] = key.split('@');
+          row = rows.find(
+            (r) => r.value === xv && r.algorithm === alg && String(r.support_threshold) === thr
+          );
+        } else {
+          row = rows.find((r) => r.value === xv && r.algorithm === key);
+        }
         if (row) pt[key] = getter(row);
       });
       return pt;
@@ -113,7 +132,7 @@ function TrendChart({
 
 interface Props { jobId: string; mode: 'fim' | 'huim' }
 
-export default function OFATPanel({ jobId }: Props) {
+export default function OFATPanel({ jobId, mode }: Props) {
   // Per-job state
   const [ofatStatus,  setOfatStatus]  = useState<OFATStatus | null>(null);
   const [jobResult,   setJobResult]   = useState<OFATJobResult | null>(null);
@@ -179,7 +198,7 @@ export default function OFATPanel({ jobId }: Props) {
 
   // Per-job chart data
   const jobRows      = jobResult && selectedDim ? jobResult.dimensions[selectedDim] ?? [] : [];
-  const jobCharts    = jobRows.length > 0 ? buildJobCharts(jobRows) : null;
+  const jobCharts    = jobRows.length > 0 ? buildJobCharts(jobRows, mode) : null;
   const jobDimLabel  = DIM_LABELS[selectedDim] ?? selectedDim;
 
   const isRunning = ofatStatus?.status === 'running';
@@ -263,13 +282,13 @@ export default function OFATPanel({ jobId }: Props) {
               <div className="space-y-8">
                 <TrendChart title="Algorithm Runtime (ms)" yLabel="ms"
                   points={jobCharts.runtimePts} series={jobCharts.series} xLabel={jobDimLabel}
-                  yFmt={(v) => v >= 1000 ? `${(v/1000).toFixed(1)}s` : `${v.toFixed(0)}ms`} />
+                  yFmt={(v) => v == null ? '' : v >= 1000 ? `${(v/1000).toFixed(1)}s` : `${v.toFixed(0)}ms`} />
                 <TrendChart title="Number of Patterns Extracted" yLabel="#patterns"
                   points={jobCharts.patternPts} series={jobCharts.series} xLabel={jobDimLabel}
-                  yFmt={(v) => v.toLocaleString()} />
+                  yFmt={(v) => v == null ? '' : v.toLocaleString()} />
                 <TrendChart title="Recall on Planted Patterns" yLabel="recall"
                   points={jobCharts.recallPts} series={jobCharts.series} xLabel={jobDimLabel}
-                  yFmt={(v) => `${(v * 100).toFixed(0)}%`} />
+                  yFmt={(v) => v == null ? '' : `${(v * 100).toFixed(0)}%`} />
               </div>
             )}
           </>

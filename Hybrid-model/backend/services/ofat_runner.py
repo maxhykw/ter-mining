@@ -39,13 +39,23 @@ FIM_DIMENSIONS: Dict[str, Dict] = {
 }
 
 HUIM_DIMENSIONS: Dict[str, Dict] = {
-    "decouple_ratio": {"values": [0.0, 0.10, 0.25, 0.50],  "label": "Decoupling Ratio rᵤ"},
-    "max_quantity":   {"values": [2, 5, 10, 20, 50],        "label": "Max Quantity Q_max"},
+    "density":        {"values": [0.01, 0.05, 0.10, 0.20, 0.40], "label": "Density ρ"},
+    "size":           {"values": [100, 300, 500, 1000, 2000],     "label": "Size |D|"},
+    "avg_length":     {"values": [3, 5, 8, 15, 25],               "label": "Avg Length l̄"},
+    "noise":          {"values": [0.0, 0.1, 0.2, 0.4, 0.6],       "label": "Noise η"},
+    "decouple_ratio": {"values": [0.0, 0.10, 0.25, 0.50],         "label": "Decoupling Ratio rᵤ"},
+    "max_quantity":   {"values": [2, 5, 10, 20, 50],              "label": "Max Quantity Q_max"},
 }
 
 FIM_ALGORITHMS   = ["fpgrowth", "eclat"]
 HUIM_ALGORITHMS  = ["hui_miner"]
 SUPPORT_THRESHOLDS = [0.05, 0.10, 0.20]
+
+# HUIM threshold is picked as a fraction of the variant's total transaction
+# utility — a fixed value (e.g. 500) explodes combinatorially when a variant
+# has very different utility scale (e.g. max_quantity=50 vs 2).
+HUIM_THRESHOLD_FRACTION = 0.10
+HUIM_THRESHOLD_FLOOR    = 100
 
 # In-memory status store  {job_id: {"status": ..., "progress": ..., "error": ...}}
 _states: Dict[str, Dict] = {}
@@ -131,16 +141,36 @@ def _run(job_id: str, base_cfg: dict, job_dir: str) -> None:
 
                 if dataset_path is None:
                     # generation failed — record nulls and continue
+                    placeholder_thr = (
+                        SUPPORT_THRESHOLDS[0] if mode == "fim"
+                        else float(HUIM_THRESHOLD_FLOOR)
+                    )
                     for alg in algs:
-                        for thr in SUPPORT_THRESHOLDS:
-                            dim_rows.append(_null_row(dim_name, val, alg, thr))
+                        alg_label = (
+                            runner.FIM_ALGORITHMS.get(alg, alg) if mode == "fim"
+                            else runner.HUIM_ALGORITHMS.get(alg, alg)
+                        )
+                        dim_rows.append(_null_row(
+                            dim_name, val, alg_label, placeholder_thr,
+                            error="dataset generation failed",
+                        ))
                     done_steps += 1
                     _set_progress(job_id, done_steps / total_steps)
                     continue
 
+                # For FIM sweep over multiple support thresholds; for HUIM
+                # derive a single adaptive utility threshold from the variant's
+                # actual transaction utilities — a fixed value taken from the
+                # base config can be orders of magnitude off when OFAT shifts
+                # the utility scale (e.g. max_quantity 2 vs 50).
+                if mode == "fim":
+                    thresholds = SUPPORT_THRESHOLDS
+                else:
+                    thresholds = [_pick_huim_threshold(dataset_path)]
+
                 # Run SPMF for each algorithm × threshold
                 for alg in algs:
-                    for thr in SUPPORT_THRESHOLDS:
+                    for thr in thresholds:
                         row = _run_spmf(
                             runner, dataset_path, variant_cfg,
                             dim_name, val, alg, thr, mode
@@ -168,6 +198,33 @@ def _run(job_id: str, base_cfg: dict, job_dir: str) -> None:
 
     except Exception as exc:
         _fail(job_id, str(exc))
+
+
+def _pick_huim_threshold(dataset_path: str) -> float:
+    """Derive an absolute utility threshold from the variant dataset itself.
+
+    Reads each transaction's utility (the middle ``:TU:`` field of the SPMF
+    HUIM format) and returns a fraction of the total — keeping the answer set
+    size and runtime stable across variants with very different utility scales.
+    """
+    total_tu = 0
+    n = 0
+    try:
+        with open(dataset_path, "r") as f:
+            for line in f:
+                parts = line.strip().split(":")
+                if len(parts) >= 2:
+                    try:
+                        total_tu += int(parts[1])
+                        n += 1
+                    except ValueError:
+                        pass
+    except OSError:
+        return float(HUIM_THRESHOLD_FLOOR)
+
+    if n == 0:
+        return float(HUIM_THRESHOLD_FLOOR)
+    return float(max(int(total_tu * HUIM_THRESHOLD_FRACTION), HUIM_THRESHOLD_FLOOR))
 
 
 # ---------------------------------------------------------------------------
@@ -299,12 +356,16 @@ def _run_spmf(
         if mode == "fim":
             res = runner.run_fim(dataset_path, threshold, algorithm, out_path)
         else:
-            min_util = cfg.get("huim", {}).get("min_utility_threshold", 500)
-            res = runner.run_huim(dataset_path, min_util, algorithm, out_path)
+            # threshold was already set to the variant's min_utility_threshold
+            # by the caller — use it directly as the absolute utility threshold.
+            res = runner.run_huim(dataset_path, int(threshold), algorithm, out_path)
         elapsed_ms = (time.time() - t0) * 1000
 
         if not res["success"]:
-            return _null_row(dimension, value, alg_label, threshold)
+            return _null_row(
+                dimension, value, alg_label, threshold,
+                error=res.get("error") or "SPMF run failed",
+            )
 
         runtime_ms  = res.get("runtime_ms") or elapsed_ms
         num_patterns = res.get("num_patterns", res.get("num_huis", 0))
@@ -353,7 +414,13 @@ def _compute_recall(res: dict, cfg: dict, mode: str) -> float:
         return found / len(gt)
 
 
-def _null_row(dimension: str, value: Any, algorithm: str, threshold: float) -> Dict:
+def _null_row(
+    dimension: str,
+    value: Any,
+    algorithm: str,
+    threshold: float,
+    error: Optional[str] = None,
+) -> Dict:
     """Return a result row with all metrics set to None (used when run fails).
 
     Args:
@@ -361,10 +428,11 @@ def _null_row(dimension: str, value: Any, algorithm: str, threshold: float) -> D
         value: Parameter value that was being tested.
         algorithm: Algorithm name.
         threshold: Support threshold used.
+        error: Optional error message explaining why the run failed.
 
     Returns:
         Result row dict with ``runtime_ms``, ``num_patterns``, and ``recall``
-        all set to None.
+        all set to None, plus an optional ``error`` field for diagnostics.
     """
     return {
         "dimension":         dimension,
@@ -374,6 +442,7 @@ def _null_row(dimension: str, value: Any, algorithm: str, threshold: float) -> D
         "runtime_ms":        None,
         "num_patterns":      None,
         "recall":            None,
+        "error":             error,
     }
 
 

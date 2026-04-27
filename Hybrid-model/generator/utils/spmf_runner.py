@@ -165,24 +165,24 @@ class SPMFRunner:
         output_path = os.path.abspath(output_path)
 
         cmd = [
-            "java", "-jar", os.path.abspath(self.spmf_jar),
+            "java", "-Xmx2g", "-jar", os.path.abspath(self.spmf_jar),
             "run", algo_name,
             dataset_path, output_path,
             str(min_utility)
         ]
-        
+
         try:
             result = subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,
-                timeout=300
+                timeout=900
             )
-            
+
             if result.returncode != 0:
                 return {
                     "success": False,
-                    "error": result.stderr,
+                    "error": (result.stderr or result.stdout or "").strip()[:500],
                     "huis": [],
                     "num_huis": 0
                 }

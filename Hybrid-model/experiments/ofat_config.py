@@ -70,6 +70,12 @@ FIM_DIMENSIONS = {
 }
 
 HUIM_DIMENSIONS = {
+    "utility_threshold": {
+        "values": [500, 1000, 3000, 8000, 20000],
+        "param_key": "min_utility_threshold",
+        "algorithms": ["HUI-Miner"],
+        "description": "Utility threshold δ"
+    },
     "max_quantity": {
         "values": [2, 5, 10, 20, 50],
         "param_key": "max_quantity",
@@ -144,7 +150,7 @@ HUIM_BASE_CONFIG = {
         "min_utility_threshold": 3000,
         "ground_truth_huis": [
             {"itemset": [5, 23], "target_utility": 5000},
-            {"itemset": [11, 45], "target_utility": 6000}
+            {"itemset": [11, 45, 78], "target_utility": 6000}
         ]
     },
     "statistical": {
@@ -210,6 +216,11 @@ def generate_ofat_configs(
         if param_key == "groundtruth_count":
             # Special handling for number of patterns
             config["groundtruth"] = _generate_patterns(value, config["num_items"])
+        elif param_key == "max_quantity":
+            # max_quantity must update quantity_range[1]; the generator reads
+            # quantity_range, not a standalone max_quantity field
+            min_qty = config["huim"]["quantity_range"][0]
+            config["huim"]["quantity_range"] = [min_qty, value]
         elif param_key in config:
             config[param_key] = value
         elif "huim" in config and param_key in config["huim"]:
