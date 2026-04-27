@@ -1,0 +1,58 @@
+{
+  "config": {
+    "mode": "huim",
+    "llm": {
+      "provider": "deepseek",
+      "domain": "grocery_store",
+      "generate_names": false
+    },
+    "num_transactions": 1000,
+    "num_items": 200,
+    "avg_length": 8.0,
+    "density": 0.1,
+    "groundtruth": [],
+    "pattern_overlap": 0.0,
+    "noise_ratio": 0.15,
+    "statistical": {
+      "powerlaw_alpha": 2.0,
+      "length_distribution": "negative_binomial",
+      "random_seed": 42
+    },
+    "output_format": "spmf",
+    "output_path": "datasets/jobs/pending",
+    "huim": {
+      "profit_distribution": "power_law",
+      "profit_range": [
+        1,
+        100
+      ],
+      "quantity_distribution": "uniform",
+      "quantity_range": [
+        1,
+        5
+      ],
+      "min_utility_threshold": 500,
+      "decouple_ratio": 0.3,
+      "ground_truth_huis": []
+    }
+  },
+  "statistics": {
+    "num_transactions": 1000,
+    "num_items": 200,
+    "avg_length": 8.01,
+    "actual_density": 0.04005,
+    "target_density": 0.1,
+    "validation_step1_pass": 0,
+    "validation_step2_pass": 1,
+    "validation_step3_pass": 1,
+    "validation_step4_pass": 0
+  },
+  "files": {
+    "dataset": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7c1ef6fcaa7d/ofat/density/0_1/dataset.dat",
+    "profits": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7c1ef6fcaa7d/ofat/density/0_1/dataset_profits.txt",
+    "item_names": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7c1ef6fcaa7d/ofat/density/0_1/dataset_item_names.json",
+    "decoupling": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7c1ef6fcaa7d/ofat/density/0_1/dataset_decoupling.json",
+    "validation": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7c1ef6fcaa7d/ofat/density/0_1/dataset_validation.json"
+  },
+  "timestamp": "2026-04-27T04:19:53.030398"
+}

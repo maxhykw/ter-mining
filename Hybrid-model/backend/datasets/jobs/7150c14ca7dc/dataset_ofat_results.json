@@ -1,0 +1,1095 @@
+{
+  "job_id": "7150c14ca7dc",
+  "mode": "fim",
+  "status": "done",
+  "dimensions": {
+    "density": [
+      {
+        "dimension": "density",
+        "value": 0.01,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 6.0,
+        "num_patterns": 15,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.01,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 6.0,
+        "num_patterns": 6,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.01,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 6.0,
+        "num_patterns": 3,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.01,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 3.0,
+        "num_patterns": 15,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.01,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 3.0,
+        "num_patterns": 6,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.01,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 2.0,
+        "num_patterns": 3,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.05,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 18.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.05,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 13.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.05,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.05,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 34.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.05,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 17.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.05,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.1,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 19.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.1,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 13.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.1,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 11.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.1,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 32.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.1,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 18.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.1,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 9.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.2,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 20.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.2,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 14.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.2,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.2,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 36.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.2,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 19.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.2,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.4,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 18.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.4,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 13.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.4,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.4,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 33.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.4,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 18.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.4,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 9.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      }
+    ],
+    "size": [
+      {
+        "dimension": "size",
+        "value": 100,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 4.0,
+        "num_patterns": 185,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 100,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 3.0,
+        "num_patterns": 37,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 100,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 2.0,
+        "num_patterns": 19,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 100,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 2.0,
+        "num_patterns": 185,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 100,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 2.0,
+        "num_patterns": 37,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 100,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 1.0,
+        "num_patterns": 19,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 300,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 9.0,
+        "num_patterns": 995,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 300,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 7.0,
+        "num_patterns": 287,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 300,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 6.0,
+        "num_patterns": 71,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 300,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 7.0,
+        "num_patterns": 995,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 300,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 5.0,
+        "num_patterns": 287,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 300,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 3.0,
+        "num_patterns": 71,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 500,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 13.0,
+        "num_patterns": 2363,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 500,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 9.0,
+        "num_patterns": 577,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 500,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 7.0,
+        "num_patterns": 115,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 500,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 12.0,
+        "num_patterns": 2363,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 500,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 8.0,
+        "num_patterns": 577,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 500,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 6.0,
+        "num_patterns": 115,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 1000,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 19.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 1000,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 13.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 1000,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 1000,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 32.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 1000,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 17.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 1000,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 9.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 2000,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 25.0,
+        "num_patterns": 7811,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 2000,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 19.0,
+        "num_patterns": 1267,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 2000,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 14.0,
+        "num_patterns": 193,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 2000,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 58.0,
+        "num_patterns": 7811,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 2000,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 32.0,
+        "num_patterns": 1267,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 2000,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 16.0,
+        "num_patterns": 193,
+        "recall": 1.0
+      }
+    ],
+    "avg_length": [
+      {
+        "dimension": "avg_length",
+        "value": 3,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 7.0,
+        "num_patterns": 51,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 3,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 7.0,
+        "num_patterns": 23,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 3,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 7.0,
+        "num_patterns": 9,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 3,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 3.0,
+        "num_patterns": 51,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 3,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 3.0,
+        "num_patterns": 23,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 3,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 3.0,
+        "num_patterns": 9,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 5,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 9.0,
+        "num_patterns": 313,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 5,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 9.0,
+        "num_patterns": 95,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 5,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 7.0,
+        "num_patterns": 27,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 5,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 7.0,
+        "num_patterns": 313,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 5,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 6.0,
+        "num_patterns": 95,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 5,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 5.0,
+        "num_patterns": 27,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 8,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 19.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 8,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 13.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 8,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 8,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 33.0,
+        "num_patterns": 6513,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 8,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 16.0,
+        "num_patterns": 1093,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 8,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 179,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 15,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 18.0,
+        "num_patterns": 5695,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 15,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 14.0,
+        "num_patterns": 1077,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 15,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 9.0,
+        "num_patterns": 187,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 15,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 32.0,
+        "num_patterns": 5695,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 15,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 16.0,
+        "num_patterns": 1077,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 15,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 9.0,
+        "num_patterns": 187,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 25,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 20.0,
+        "num_patterns": 6287,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 25,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 13.0,
+        "num_patterns": 1153,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 25,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 185,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 25,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 34.0,
+        "num_patterns": 6287,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 25,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 17.0,
+        "num_patterns": 1153,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 25,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 185,
+        "recall": 1.0
+      }
+    ],
+    "noise": [
+      {
+        "dimension": "noise",
+        "value": 0.0,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 18.0,
+        "num_patterns": 5791,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.0,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 12.0,
+        "num_patterns": 1025,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.0,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 177,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.0,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 32.0,
+        "num_patterns": 5791,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.0,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 16.0,
+        "num_patterns": 1025,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.0,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 177,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.1,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 18.0,
+        "num_patterns": 5765,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.1,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 14.0,
+        "num_patterns": 1091,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.1,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 175,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.1,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 32.0,
+        "num_patterns": 5765,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.1,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 16.0,
+        "num_patterns": 1091,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.1,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 175,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.2,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 19.0,
+        "num_patterns": 6685,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.2,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 13.0,
+        "num_patterns": 1135,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.2,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 183,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.2,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 33.0,
+        "num_patterns": 6685,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.2,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 16.0,
+        "num_patterns": 1135,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.2,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 11.0,
+        "num_patterns": 183,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.4,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 18.0,
+        "num_patterns": 5927,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.4,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 12.0,
+        "num_patterns": 955,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.4,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 167,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.4,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 30.0,
+        "num_patterns": 5927,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.4,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 15.0,
+        "num_patterns": 955,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.4,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 11.0,
+        "num_patterns": 167,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.6,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.05,
+        "runtime_ms": 18.0,
+        "num_patterns": 5957,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.6,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.1,
+        "runtime_ms": 14.0,
+        "num_patterns": 993,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.6,
+        "algorithm": "FPGrowth_itemsets",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 173,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.6,
+        "algorithm": "Eclat",
+        "support_threshold": 0.05,
+        "runtime_ms": 32.0,
+        "num_patterns": 5957,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.6,
+        "algorithm": "Eclat",
+        "support_threshold": 0.1,
+        "runtime_ms": 16.0,
+        "num_patterns": 993,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.6,
+        "algorithm": "Eclat",
+        "support_threshold": 0.2,
+        "runtime_ms": 10.0,
+        "num_patterns": 173,
+        "recall": 1.0
+      }
+    ]
+  }
+}

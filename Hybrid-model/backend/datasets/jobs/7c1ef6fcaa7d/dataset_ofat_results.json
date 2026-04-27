@@ -1,0 +1,280 @@
+{
+  "job_id": "7c1ef6fcaa7d",
+  "mode": "huim",
+  "status": "done",
+  "dimensions": {
+    "density": [
+      {
+        "dimension": "density",
+        "value": 0.01,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 1776.0,
+        "runtime_ms": 6.0,
+        "num_patterns": 1,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.05,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10497.0,
+        "runtime_ms": 9.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.1,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10497.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.2,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10497.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "density",
+        "value": 0.4,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10497.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      }
+    ],
+    "size": [
+      {
+        "dimension": "size",
+        "value": 100,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 2597.0,
+        "runtime_ms": 3.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 300,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 5999.0,
+        "runtime_ms": 5.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 500,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 7722.0,
+        "runtime_ms": 7.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 1000,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10554.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "size",
+        "value": 2000,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 14847.0,
+        "runtime_ms": 19.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      }
+    ],
+    "avg_length": [
+      {
+        "dimension": "avg_length",
+        "value": 3,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 3570.0,
+        "runtime_ms": 7.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 5,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 6298.0,
+        "runtime_ms": 8.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 8,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10554.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 15,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 7249.0,
+        "runtime_ms": 12.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "avg_length",
+        "value": 25,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 5602.0,
+        "runtime_ms": 16.0,
+        "num_patterns": 6,
+        "recall": 1.0
+      }
+    ],
+    "noise": [
+      {
+        "dimension": "noise",
+        "value": 0.0,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10906.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.1,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10639.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.2,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10023.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.4,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 11381.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "noise",
+        "value": 0.6,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10760.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      }
+    ],
+    "decouple_ratio": [
+      {
+        "dimension": "decouple_ratio",
+        "value": 0.0,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 11340.0,
+        "runtime_ms": 18.0,
+        "num_patterns": 187,
+        "recall": 1.0
+      },
+      {
+        "dimension": "decouple_ratio",
+        "value": 0.1,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 9496.0,
+        "runtime_ms": 13.0,
+        "num_patterns": 44,
+        "recall": 1.0
+      },
+      {
+        "dimension": "decouple_ratio",
+        "value": 0.25,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 8968.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "decouple_ratio",
+        "value": 0.5,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 13393.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      }
+    ],
+    "max_quantity": [
+      {
+        "dimension": "max_quantity",
+        "value": 2,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 5232.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "max_quantity",
+        "value": 5,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 10554.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "max_quantity",
+        "value": 10,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 19692.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "max_quantity",
+        "value": 20,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 36087.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      },
+      {
+        "dimension": "max_quantity",
+        "value": 50,
+        "algorithm": "HUI-Miner",
+        "support_threshold": 87286.0,
+        "runtime_ms": 10.0,
+        "num_patterns": 0,
+        "recall": 1.0
+      }
+    ]
+  }
+}

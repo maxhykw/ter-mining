@@ -1,0 +1,83 @@
+{
+  "config": {
+    "mode": "fim",
+    "llm": {
+      "provider": "deepseek",
+      "domain": "grocery_store",
+      "generate_names": true
+    },
+    "num_transactions": 1000,
+    "num_items": 200,
+    "avg_length": 8.0,
+    "density": 0.04,
+    "groundtruth": [
+      {
+        "itemset": [
+          1,
+          2,
+          3
+        ],
+        "target_support": 0.2
+      },
+      {
+        "itemset": [
+          18,
+          19,
+          20
+        ],
+        "target_support": 0.15
+      },
+      {
+        "itemset": [
+          61,
+          62,
+          63
+        ],
+        "target_support": 0.12
+      },
+      {
+        "itemset": [
+          32,
+          33,
+          34
+        ],
+        "target_support": 0.1
+      },
+      {
+        "itemset": [
+          74,
+          75,
+          79
+        ],
+        "target_support": 0.08
+      }
+    ],
+    "pattern_overlap": 0.0,
+    "noise_ratio": 0.15,
+    "statistical": {
+      "powerlaw_alpha": 2.0,
+      "length_distribution": "negative_binomial",
+      "random_seed": 42
+    },
+    "output_format": "spmf",
+    "output_path": "datasets/jobs/pending"
+  },
+  "statistics": {
+    "num_transactions": 1000,
+    "num_items": 200,
+    "avg_length": 8.0,
+    "actual_density": 0.04,
+    "target_density": 0.04,
+    "validation_step1_pass": 1,
+    "validation_step2_pass": 1,
+    "validation_step3_pass": 1,
+    "validation_step4_pass": 1
+  },
+  "files": {
+    "dataset": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7150c14ca7dc/dataset.dat",
+    "groundtruth": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7150c14ca7dc/dataset_groundtruth.json",
+    "item_names": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7150c14ca7dc/dataset_item_names.json",
+    "validation": "/Users/jinzhuoyuan/King/Saclay/Course/TER/ter-mining_ter/Hybrid-model/backend/datasets/jobs/7150c14ca7dc/dataset_validation.json"
+  },
+  "timestamp": "2026-04-26T22:37:55.859830"
+}
