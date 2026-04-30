@@ -51,9 +51,7 @@ export default function App() {
           </div>
 
           <JobHistory
-            onSelect={(jobId) =>
-              setActiveJob((prev) => ({ jobId, mode: prev?.mode ?? 'fim' }))
-            }
+            onSelect={(jobId, mode) => setActiveJob({ jobId, mode })}
             activeJobId={activeJob?.jobId ?? null}
             refreshTrigger={historyRefresh}
           />

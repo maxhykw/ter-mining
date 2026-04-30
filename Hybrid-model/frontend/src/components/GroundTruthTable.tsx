@@ -14,6 +14,7 @@ interface HUIPattern {
   itemset: number[];
   target_utility: number;
   actual_utility?: number;
+  mined_utility?: number;
 }
 
 interface GroundTruthJson {
@@ -23,6 +24,8 @@ interface GroundTruthJson {
 
 interface SupportAccuracyResult {
   itemset: number[];
+  target_support?: number;
+  actual_support?: number;
   support_error: number;
   support_accuracy_pass: boolean;
 }
@@ -49,7 +52,9 @@ interface Step3 {
     all_pass: boolean;
     num_fail: number;
   };
+  fim_patterns?: FIMPattern[];
   fim_recall?: RecallResult;
+  huim_huis?: HUIPattern[];
   huim_recall?: RecallResult;
   decoupling_table?: DecouplingTable;
   overall_pass: boolean;
@@ -113,11 +118,18 @@ interface Props {
   mode: 'fim' | 'huim';
   hasItemNames: boolean;
   hasValidation: boolean;
+  hasGroundTruth: boolean;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidation }: Props) {
+export default function GroundTruthTable({
+  jobId,
+  mode,
+  hasItemNames,
+  hasValidation,
+  hasGroundTruth,
+}: Props) {
   const [data,    setData]    = useState<GroundTruthJson | null>(null);
   const [names,   setNames]   = useState<Record<string, string>>({});
   const [step3,   setStep3]   = useState<Step3 | null>(null);
@@ -131,26 +143,25 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
       try {
         setLoading(true);
         setError(null);
+        setData(null);
+        setNames({});
+        setStep3(null);
 
-        const fetches: Promise<unknown>[] = [
-          fetchJson<GroundTruthJson>(downloadUrl(jobId, 'groundtruth')),
-        ];
-        if (hasItemNames) {
-          fetches.push(
-            fetchJson<Record<string, string>>(downloadUrl(jobId, 'item_names')).catch(() => ({}))
-          );
-        }
-        if (hasValidation) {
-          fetches.push(
-            fetchJson<ValidationJson>(downloadUrl(jobId, 'validation')).catch(() => ({}))
-          );
-        }
+        const gtPromise: Promise<GroundTruthJson> = hasGroundTruth
+          ? fetchJson<GroundTruthJson>(downloadUrl(jobId, 'groundtruth')).catch(() => ({}))
+          : Promise.resolve({});
+        const namesPromise: Promise<Record<string, string>> = hasItemNames
+          ? fetchJson<Record<string, string>>(downloadUrl(jobId, 'item_names')).catch(() => ({}))
+          : Promise.resolve({});
+        const validationPromise: Promise<ValidationJson> = hasValidation
+          ? fetchJson<ValidationJson>(downloadUrl(jobId, 'validation')).catch(() => ({}))
+          : Promise.resolve({});
 
-        const [gt, maybeNames, maybeValidation] = await Promise.all(fetches) as [
-          GroundTruthJson,
-          Record<string, string> | undefined,
-          ValidationJson | undefined,
-        ];
+        const [gt, maybeNames, maybeValidation] = await Promise.all([
+          gtPromise,
+          namesPromise,
+          validationPromise,
+        ]);
 
         if (!cancelled) {
           setData(gt);
@@ -166,7 +177,7 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
 
     load();
     return () => { cancelled = true; };
-  }, [jobId, hasItemNames, hasValidation]);
+  }, [jobId, hasGroundTruth, hasItemNames, hasValidation]);
 
   if (loading) {
     return (
@@ -188,9 +199,11 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
     ids.map((id) => names[String(id)] ?? `#${id}`);
 
   const accuracyMap = buildAccuracyMap(step3 ?? undefined);
+  const fimPatterns = data?.patterns ?? step3?.fim_patterns ?? step3?.fim_support_accuracy?.results ?? [];
+  const huiPatterns = data?.huis ?? step3?.huim_huis ?? [];
 
   // ── FIM ──────────────────────────────────────────────────────────────────────
-  if (mode === 'fim' && data?.patterns) {
+  if (mode === 'fim' && fimPatterns.length > 0) {
     return (
       <div className="space-y-8">
 
@@ -224,7 +237,7 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
                 </tr>
               </thead>
               <tbody>
-                {data.patterns.map((p, i) => {
+                {fimPatterns.map((p, i) => {
                   const items = resolveItemset(p.itemset);
                   const hasActual = p.actual_support !== undefined;
                   const key = p.itemset.slice().sort((a, b) => a - b).join(',');
@@ -242,7 +255,7 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
                         </div>
                       </td>
                       <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-slate-500">
-                        {(p.target_support * 100).toFixed(1)}%
+                        {p.target_support !== undefined ? `${(p.target_support * 100).toFixed(1)}%` : '—'}
                       </td>
                       <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-slate-800 font-semibold">
                         {hasActual ? `${((p.actual_support ?? 0) * 100).toFixed(1)}%` : '—'}
@@ -250,7 +263,7 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
                       <td className="px-3 py-2 text-center">
                         {hasActual ? (
                           <DeltaBadge
-                            target={p.target_support}
+                            target={p.target_support ?? p.actual_support ?? 0}
                             actual={p.actual_support ?? 0}
                             pass={accPass}
                           />
@@ -321,7 +334,7 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
   }
 
   // ── HUIM ─────────────────────────────────────────────────────────────────────
-  if (mode === 'huim' && data?.huis) {
+  if (mode === 'huim' && huiPatterns.length > 0) {
     return (
       <div className="space-y-8">
 
@@ -351,8 +364,9 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
                 </tr>
               </thead>
               <tbody>
-                {data.huis.map((p, i) => {
+                {huiPatterns.map((p, i) => {
                   const items = resolveItemset(p.itemset);
+                  const actualUtility = p.actual_utility ?? p.mined_utility;
                   return (
                     <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
                       <td className="px-3 py-2 text-slate-400 text-xs tabular-nums">{i + 1}</td>
@@ -369,7 +383,7 @@ export default function GroundTruthTable({ jobId, mode, hasItemNames, hasValidat
                         {p.target_utility.toLocaleString()}
                       </td>
                       <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-slate-800 font-semibold">
-                        {p.actual_utility !== undefined ? p.actual_utility.toLocaleString() : '—'}
+                        {actualUtility !== undefined ? actualUtility.toLocaleString() : '—'}
                       </td>
                     </tr>
                   );

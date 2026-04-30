@@ -109,6 +109,23 @@ class HUIMGenerator:
             profits=profits
         )
 
+        # Step 4b: Ensure frequency-utility decoupling is visible at item level.
+        # The decoupling table classifies single items, so at least one rare
+        # profitable item must independently cross the utility threshold.
+        profits = self.ensure_rare_profitable_item_utilities(
+            transactions=transactions_with_quantities,
+            profits=profits,
+            rare_profitable=rare_profitable,
+        )
+
+        # Step 4c: Profit edits for HUI targets and Cell B can perturb the
+        # Pareto concentration check. Re-concentrate the top profits without
+        # touching the deliberately cheap frequent items.
+        profits = self.ensure_profit_80_20(
+            profits=profits,
+            frequent_cheap=frequent_cheap,
+        )
+
         # Step 5: Compute total utility
         total_utility = self._compute_total_utility(
             transactions_with_quantities, profits
@@ -183,13 +200,15 @@ class HUIMGenerator:
         min_profit, max_profit = self.huim_config.profit_range
 
         # Build frequency map for actual items
-        # item_frequencies is indexed 0 to num_items-1 for items 1 to num_items
+        # item_frequencies is expected occurrence count, indexed 0 to
+        # num_items-1 for items 1 to num_items. Convert to support so it is
+        # comparable with the validation threshold (0.1).
         item_freq_map = {}
         for item_id in all_item_ids:
             if item_id - 1 < len(item_frequencies):
-                item_freq_map[item_id] = item_frequencies[item_id - 1]
+                item_freq_map[item_id] = item_frequencies[item_id - 1] / self.config.num_transactions
             else:
-                item_freq_map[item_id] = 0
+                item_freq_map[item_id] = 0.0
 
         # Sort items by frequency (descending)
         sorted_by_freq = sorted(item_freq_map.items(), key=lambda x: x[1], reverse=True)
@@ -440,7 +459,104 @@ class HUIMGenerator:
             )
 
         return profits
-    
+
+    def ensure_rare_profitable_item_utilities(
+        self,
+        transactions: List[List[Tuple[int, int]]],
+        profits: Dict[int, int],
+        rare_profitable: List[int],
+    ) -> Dict[int, int]:
+        """
+        Ensure Cell B is represented in the item-level decoupling table.
+
+        Ground-truth HUIs are itemsets, but the decoupling table classifies
+        single items by support and utility. A rare-profitable item can have a
+        high unit profit yet still fall below the global utility threshold if it
+        appears too rarely. Boost the best rare-profitable candidate so at
+        least one rare item is also a HUI at item level.
+        """
+        if not rare_profitable:
+            return profits
+
+        qty_sums: Dict[int, int] = {item_id: 0 for item_id in rare_profitable}
+        for txn in transactions:
+            for item_id, qty in txn:
+                if item_id in qty_sums:
+                    qty_sums[item_id] += qty
+
+        candidates = [
+            (item_id, qty_sum)
+            for item_id, qty_sum in qty_sums.items()
+            if qty_sum > 0
+        ]
+        if not candidates:
+            return profits
+
+        # Prefer the candidate needing the smallest profit adjustment.
+        item_id, qty_sum = max(
+            candidates,
+            key=lambda pair: pair[1] * profits.get(pair[0], 1),
+        )
+        current_utility = qty_sum * profits.get(item_id, 1)
+        if current_utility >= self.huim_config.min_utility_threshold:
+            return profits
+
+        required_profit = int(np.ceil(self.huim_config.min_utility_threshold / qty_sum))
+        profits[item_id] = max(profits.get(item_id, 1), required_profit)
+        return profits
+
+    def ensure_profit_80_20(
+        self,
+        profits: Dict[int, int],
+        frequent_cheap: List[int],
+    ) -> Dict[int, int]:
+        """
+        Keep the external utility distribution compatible with the 80/20 rule.
+
+        Decoupling intentionally lowers frequent-cheap items and utility
+        boosting can move individual items around. If the final top-20% share
+        falls just below the validator threshold, add the minimum needed profit
+        mass to the current high-profit items, excluding frequent-cheap items.
+        """
+        if not profits:
+            return profits
+
+        min_share = 0.80
+        top_percent = 0.20
+        frequent_cheap_set = set(frequent_cheap)
+
+        for _ in range(5):
+            sorted_items = sorted(profits.items(), key=lambda x: x[1], reverse=True)
+            n_top = max(1, int(len(sorted_items) * top_percent))
+            top_items = [item_id for item_id, _ in sorted_items[:n_top]]
+            total_profit = sum(profits.values())
+            top_profit = sum(profits[item_id] for item_id in top_items)
+
+            if total_profit <= 0 or top_profit / total_profit >= min_share:
+                return profits
+
+            boost_items = [item_id for item_id in top_items if item_id not in frequent_cheap_set]
+            if not boost_items:
+                boost_items = top_items
+
+            # Need (top + x) / (total + x) >= min_share.
+            needed = int(np.ceil((min_share * total_profit - top_profit) / (1 - min_share)))
+            if needed <= 0:
+                return profits
+
+            per_item = int(np.ceil(needed / len(boost_items)))
+            max_profit = max(self.huim_config.profit_range[1] * 5, max(profits.values()))
+            changed = False
+            for item_id in boost_items:
+                new_profit = min(max_profit, profits[item_id] + per_item)
+                if new_profit > profits[item_id]:
+                    profits[item_id] = new_profit
+                    changed = True
+            if not changed:
+                return profits
+
+        return profits
+     
     def compute_decoupling_table(
         self,
         transactions: List[List[Tuple[int, int]]],

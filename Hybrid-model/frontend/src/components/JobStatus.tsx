@@ -76,6 +76,7 @@ export default function JobStatus({ jobId, mode }: Props) {
   }
 
   const progressPct = Math.round(job.progress * 100);
+  const resultMode = job.mode ?? mode;
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
@@ -131,7 +132,7 @@ export default function JobStatus({ jobId, mode }: Props) {
 
       {/* Results */}
       {job.status === 'done' && job.result && (
-        <ResultsPanel jobId={jobId} result={job.result} mode={mode} />
+        <ResultsPanel jobId={jobId} result={job.result} mode={resultMode} />
       )}
     </div>
   );

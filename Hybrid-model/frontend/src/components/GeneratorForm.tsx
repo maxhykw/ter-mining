@@ -225,22 +225,25 @@ function FIMGroundTruth({
 function HUIMGroundTruth({
   patterns,
   huis,
+  minUtility,
   onChange,
 }: {
   patterns: GroundTruthPattern[];
   huis: GroundTruthHUI[];
+  minUtility: number;
   onChange: (patterns: GroundTruthPattern[], huis: GroundTruthHUI[]) => void;
 }) {
+  const defaultUtility = Math.max(minUtility, Math.round(minUtility * 1.5));
   const rows = Array.from({ length: Math.max(patterns.length, huis.length) }, (_, i) => ({
     itemset: huis[i]?.itemset ?? patterns[i]?.itemset ?? [0],
     target_support: patterns[i]?.target_support ?? 0.05,
-    target_utility: huis[i]?.target_utility ?? 1000,
+    target_utility: Math.max(huis[i]?.target_utility ?? defaultUtility, minUtility),
   }));
 
   const add = () =>
     onChange(
       [...patterns, { itemset: [0], target_support: 0.05 }],
-      [...huis, { itemset: [0], target_utility: 1000 }]
+      [...huis, { itemset: [0], target_utility: defaultUtility }]
     );
   const remove = (i: number) =>
     onChange(
@@ -291,9 +294,11 @@ function HUIMGroundTruth({
           <input
             type="number"
             placeholder="utility"
-            min={1}
+            min={minUtility}
             value={p.target_utility}
-            onChange={(e) => update(i, { target_utility: Number(e.target.value) })}
+            onChange={(e) =>
+              update(i, { target_utility: Math.max(minUtility, Number(e.target.value)) })
+            }
             className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
           />
           <button
@@ -321,15 +326,13 @@ function RecommendationCard({
   lower,
   upper,
   value,
-  onApplyLower,
-  onApplyUpper,
+  onApplyRecommended,
 }: {
   title: string;
   lower: number;
   upper: number;
   value: number;
-  onApplyLower: () => void;
-  onApplyUpper: () => void;
+  onApplyRecommended: () => void;
 }) {
   const roundedLower = Math.round(lower);
   const roundedUpper = Math.round(upper);
@@ -348,17 +351,10 @@ function RecommendationCard({
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={onApplyLower}
-            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+            onClick={onApplyRecommended}
+            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
           >
-            Use lower bound
-          </button>
-          <button
-            type="button"
-            onClick={onApplyUpper}
-            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
-          >
-            Use upper bound
+            Use recommended
           </button>
         </div>
       </div>
@@ -415,6 +411,41 @@ export default function GeneratorForm({ onJobCreated }: Props) {
       huim: f.huim ? { ...f.huim, [key]: value } : null,
     }));
 
+  const setHuimMinUtility = (value: number) => {
+    const minUtility = Math.max(1, Math.round(value));
+    setForm((f) => ({
+      ...f,
+      huim: f.huim
+        ? {
+            ...f.huim,
+            min_utility_threshold: minUtility,
+            ground_truth_huis: f.huim.ground_truth_huis.map((hui) => ({
+              ...hui,
+              target_utility: Math.max(hui.target_utility, minUtility),
+            })),
+          }
+        : null,
+    }));
+  };
+
+  const normalizeHuimRequest = (request: GenerateRequest): GenerateRequest => {
+    if (request.mode !== 'huim' || !request.huim) {
+      return request;
+    }
+
+    const minUtility = request.huim.min_utility_threshold;
+    return {
+      ...request,
+      huim: {
+        ...request.huim,
+        ground_truth_huis: request.huim.ground_truth_huis.map((hui) => ({
+          ...hui,
+          target_utility: Math.max(hui.target_utility, minUtility),
+        })),
+      },
+    };
+  };
+
   const recommendHuimMinUtility = () => {
     const huim = form.huim;
     if (!huim) {
@@ -429,12 +460,12 @@ export default function GeneratorForm({ onJobCreated }: Props) {
     const decoupleFactor = 1 + huim.decouple_ratio * 0.8;
     const quantityFactor = 1 + Math.max(0, huim.quantity_range[1] - 5) * 0.03;
     const lower = Math.max(
-      500,
-      estimatedTotalUtility * 0.0025 * decoupleFactor * quantityFactor
+      5000,
+      estimatedTotalUtility * 0.0125 * decoupleFactor * quantityFactor
     );
     const upper = Math.max(
-      lower + 500,
-      estimatedTotalUtility * 0.0075 * decoupleFactor * quantityFactor
+      lower + 5000,
+      estimatedTotalUtility * 0.035 * decoupleFactor * quantityFactor
     );
 
     return { lower, upper };
@@ -499,9 +530,10 @@ export default function GeneratorForm({ onJobCreated }: Props) {
     setError(null);
     setSubmitting(true);
     try {
+      const normalizedForm = normalizeHuimRequest(form);
       const payload = datasetName.trim()
-        ? { ...form, dataset_name: datasetName.trim() }
-        : form;
+        ? { ...normalizedForm, dataset_name: datasetName.trim() }
+        : normalizedForm;
       const { job_id } = await submitGenerate(payload);
       onJobCreated(job_id, form.mode);
     } catch (err) {
@@ -751,7 +783,7 @@ export default function GeneratorForm({ onJobCreated }: Props) {
             <NumberInput
               value={form.huim.min_utility_threshold}
               min={1}
-              onChange={(v) => setHuim('min_utility_threshold', v)}
+              onChange={setHuimMinUtility}
             />
           </Field>
           <RecommendationCard
@@ -759,8 +791,9 @@ export default function GeneratorForm({ onJobCreated }: Props) {
             lower={huimRecommendation.lower}
             upper={huimRecommendation.upper}
             value={form.huim.min_utility_threshold}
-            onApplyLower={() => setHuim('min_utility_threshold', Math.round(huimRecommendation.lower))}
-            onApplyUpper={() => setHuim('min_utility_threshold', Math.round(huimRecommendation.upper))}
+            onApplyRecommended={() =>
+              setHuimMinUtility(Math.round((huimRecommendation.lower + huimRecommendation.upper) / 2))
+            }
           />
           <Field>
             <Label hint="Fraction of items with decoupled profit/utility">Decouple Ratio</Label>
@@ -780,6 +813,7 @@ export default function GeneratorForm({ onJobCreated }: Props) {
           <HUIMGroundTruth
             patterns={form.groundtruth}
             huis={form.huim.ground_truth_huis}
+            minUtility={form.huim.min_utility_threshold}
             onChange={(patterns, huis) =>
               setForm((f) => ({
                 ...f,

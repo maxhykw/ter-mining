@@ -93,6 +93,8 @@ Given the following items (item_id: item_name):
 Profit context: items have unit profits in [{profit_min}, {profit_max}] (currency units).
 Quantity context: each item appears in a transaction with quantity in \
 [{qty_min}, {qty_max}].
+Dataset context: {num_transactions} transactions, average unit profit ≈ {avg_profit:.1f}, \
+average quantity ≈ {avg_quantity:.1f}.
 
 Generate exactly {num_patterns} realistic high-utility purchasing patterns.
 Each pattern is BOTH:
@@ -106,6 +108,8 @@ Requirements:
 - target_support is a float between 0.05 and 0.40
 - The SUM of all target_support values must be strictly less than {max_total_support:.2f}
 - target_utility is an INTEGER ≥ {min_utility} (the minimum utility threshold)
+- Prefer target_utility values in [{target_utility_min}, {target_utility_max}] so \
+planted HUIs are clearly above δ without making profits unrealistic
 - target_utility should be plausible given profit/quantity ranges and target_support \
 (rough scale: target_support × num_transactions × |itemset| × avg(profit) × avg(qty))
 - Patterns should be semantically meaningful (e.g. premium electronics bundles, \
@@ -115,8 +119,8 @@ high-margin combos)
 Output ONLY valid JSON in this exact format (key MUST be "patterns_huim"):
 {{
   "patterns_huim": [
-    {{"itemset": [3, 17, 42], "target_support": 0.25, "target_utility": 5000}},
-    {{"itemset": [5, 99],     "target_support": 0.10, "target_utility": 6000}},
+    {{"itemset": [3, 17, 42], "target_support": 0.25, "target_utility": {target_utility_min}}},
+    {{"itemset": [5, 99],     "target_support": 0.10, "target_utility": {target_utility_max}}},
     ...
   ]
 }}"""
@@ -381,6 +385,16 @@ Requirements:
         num_patterns = self.llm_config.num_patterns
         max_total_support = self._max_total_support()
         items_sample = self._format_items_sample(item_names)
+        avg_profit = (huim_cfg.profit_range[0] + huim_cfg.profit_range[1]) / 2
+        avg_quantity = (huim_cfg.quantity_range[0] + huim_cfg.quantity_range[1]) / 2
+        target_utility_min = int(max(
+            huim_cfg.min_utility_threshold,
+            round(huim_cfg.min_utility_threshold * 1.25),
+        ))
+        target_utility_max = int(max(
+            target_utility_min,
+            round(huim_cfg.min_utility_threshold * 3.0),
+        ))
 
         prompt = self.HUIM_PATTERN_GENERATION_PROMPT.format(
             domain=self.domain,
@@ -391,7 +405,12 @@ Requirements:
             profit_max=huim_cfg.profit_range[1],
             qty_min=huim_cfg.quantity_range[0],
             qty_max=huim_cfg.quantity_range[1],
+            num_transactions=self.config.num_transactions,
+            avg_profit=avg_profit,
+            avg_quantity=avg_quantity,
             min_utility=huim_cfg.min_utility_threshold,
+            target_utility_min=target_utility_min,
+            target_utility_max=target_utility_max,
         )
 
         try:
@@ -403,7 +422,6 @@ Requirements:
             )
 
             valid_item_ids = set(item_names.keys())
-            min_util = huim_cfg.min_utility_threshold
             patterns: List[GroundTruthPattern] = []
             huis:     List[GroundTruthHUI]    = []
 
@@ -413,13 +431,14 @@ Requirements:
                     continue
                 target_support = max(0.05, min(0.40, float(p.get("target_support", 0.1))))
 
-                # target_utility: clamp to ≥ δ so the planted HUI passes the
-                # threshold even if the LLM under-shot. Use 1.5×δ as fallback.
+                # target_utility: clamp to the configured band so the planted
+                # HUI is clearly above δ even if the LLM under-shoots.
                 try:
-                    target_utility = int(p.get("target_utility", min_util * 2))
+                    target_utility = int(p.get("target_utility", target_utility_min))
                 except (TypeError, ValueError):
-                    target_utility = int(min_util * 2)
-                target_utility = max(min_util, target_utility)
+                    target_utility = target_utility_min
+                target_utility = max(target_utility_min, target_utility)
+                target_utility = min(target_utility_max, target_utility)
 
                 patterns.append(GroundTruthPattern(
                     itemset=itemset,

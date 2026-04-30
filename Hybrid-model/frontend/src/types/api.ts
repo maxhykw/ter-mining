@@ -75,6 +75,7 @@ export type JobStatus = 'pending' | 'running' | 'done' | 'error';
 
 export interface JobStatusResponse {
   job_id: string;
+  mode: 'fim' | 'huim';
   name?: string | null;
   status: JobStatus;
   progress: number;
@@ -85,6 +86,7 @@ export interface JobStatusResponse {
 
 export interface JobSummary {
   job_id: string;
+  mode: 'fim' | 'huim';
   name?: string | null;
   status: JobStatus;
   progress: number;
@@ -127,7 +129,7 @@ export const DEFAULT_HUIM_REQUEST: GenerateRequest = {
     profit_range: [1, 100],
     quantity_distribution: 'uniform',
     quantity_range: [1, 5],
-    min_utility_threshold: 500,
+    min_utility_threshold: 15000,
     decouple_ratio: 0.3,
     ground_truth_huis: [],
   },

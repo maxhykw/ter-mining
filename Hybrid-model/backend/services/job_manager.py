@@ -46,6 +46,7 @@ class JobState:
     """
 
     job_id: str
+    mode: str = "fim"
     name: Optional[str] = None    # human-readable label
     status: str = "pending"       # pending | running | done | error
     progress: float = 0.0         # 0.0 – 1.0
@@ -186,7 +187,11 @@ def submit_job(
     job_id = uuid.uuid4().hex[:12]
 
     with _lock:
-        _jobs[job_id] = JobState(job_id=job_id, name=name)
+        _jobs[job_id] = JobState(
+            job_id=job_id,
+            mode=config_dict.get("mode", "fim"),
+            name=name,
+        )
 
     t = threading.Thread(
         target=_run_job,
@@ -214,12 +219,37 @@ def list_jobs() -> List[dict]:
         return [
             {
                 "job_id": j.job_id,
+                "mode": j.mode,
                 "name": j.name,
                 "status": j.status,
                 "progress": j.progress,
             }
             for j in reversed(list(_jobs.values()))
         ]
+
+
+def _discover_job_files(job_dir: str) -> dict:
+    """Discover generated file keys from disk for restored jobs.
+
+    Older metadata files may not contain every downloadable file key because
+    metadata is itself written before its key is appended, or because a job was
+    produced by an older backend. The download router only needs basenames, so
+    recover the standard dataset_* files directly from the job directory.
+    """
+    candidates = {
+        "dataset":     "dataset.dat",
+        "groundtruth": "dataset_groundtruth.json",
+        "item_names":  "dataset_item_names.json",
+        "metadata":    "dataset_metadata.json",
+        "validation":  "dataset_validation.json",
+        "profits":     "dataset_profits.txt",
+        "decoupling":  "dataset_decoupling.json",
+    }
+    return {
+        key: filename
+        for key, filename in candidates.items()
+        if os.path.exists(os.path.join(job_dir, filename))
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -261,11 +291,20 @@ def _restore_from_disk() -> None:
                     meta = json.load(f)
 
                 stats = meta.get("statistics", {})
+                mode = (meta.get("config") or {}).get("mode", "fim")
                 raw_files = meta.get("files", {})
-                relative_files = {k: os.path.basename(v) for k, v in raw_files.items()}
+                relative_files = {
+                    k: os.path.basename(v)
+                    for k, v in raw_files.items()
+                }
+                relative_files = {
+                    **_discover_job_files(job_dir),
+                    **relative_files,
+                }
 
                 _jobs[job_id] = JobState(
                     job_id=job_id,
+                    mode=mode,
                     name=saved_name,
                     status="done",
                     progress=1.0,
@@ -276,9 +315,16 @@ def _restore_from_disk() -> None:
                 pass  # Corrupt metadata — skip silently
 
         elif os.path.exists(config_path):
+            mode = "fim"
+            try:
+                with open(config_path) as f:
+                    mode = json.load(f).get("mode", "fim")
+            except Exception:
+                pass
             # Job started but never finished (server was killed mid-run)
             _jobs[job_id] = JobState(
                 job_id=job_id,
+                mode=mode,
                 name=saved_name,
                 status="error",
                 progress=0.0,

@@ -4,7 +4,7 @@ import { listJobs } from '../api/client';
 import type { JobSummary, JobStatus } from '../types/api';
 
 interface Props {
-  onSelect: (jobId: string) => void;
+  onSelect: (jobId: string, mode: 'fim' | 'huim') => void;
   activeJobId: string | null;
   refreshTrigger: number;
 }
@@ -42,7 +42,7 @@ export default function JobHistory({ onSelect, activeJobId, refreshTrigger }: Pr
         {jobs.map((job) => (
           <li key={job.job_id}>
             <button
-              onClick={() => onSelect(job.job_id)}
+              onClick={() => onSelect(job.job_id, job.mode)}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
                 activeJobId === job.job_id
                   ? 'bg-indigo-50 border border-indigo-200 text-indigo-700'
@@ -56,6 +56,7 @@ export default function JobHistory({ onSelect, activeJobId, refreshTrigger }: Pr
                     <div className="text-xs font-semibold text-slate-700 truncate">{job.name}</div>
                   )}
                   <div className="font-mono text-xs text-slate-400">{job.job_id}</div>
+                  <div className="text-[10px] uppercase tracking-wide text-slate-400">{job.mode}</div>
                 </div>
               </div>
               <div className="flex items-center gap-1 text-xs text-slate-400">

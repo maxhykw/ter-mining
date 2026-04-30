@@ -297,6 +297,7 @@ def generate_dataset(
 
     # Save generation metadata
     metadata_path = f"{base_path}_metadata.json"
+    result["files"]["metadata"] = metadata_path
     with open(metadata_path, 'w') as f:
         json.dump({
             "config": config.to_dict(),
@@ -304,7 +305,6 @@ def generate_dataset(
             "files": result["files"],
             "timestamp": datetime.now().isoformat()
         }, f, indent=2)
-    result["files"]["metadata"] = metadata_path
     
     _log(f"\nOutput files:")
     for name, path in result["files"].items():

@@ -143,8 +143,15 @@ class HUIMConfig:
             raise ValueError("profit_range[0] must be < profit_range[1]")
         if self.quantity_range[0] >= self.quantity_range[1]:
             raise ValueError("quantity_range[0] must be < quantity_range[1]")
+        if self.min_utility_threshold <= 0:
+            raise ValueError(
+                f"min_utility_threshold must be > 0, got {self.min_utility_threshold}"
+            )
         if not 0 <= self.decouple_ratio <= 1:
             raise ValueError(f"decouple_ratio must be in [0, 1], got {self.decouple_ratio}")
+        for hui in self.ground_truth_huis:
+            if hui.target_utility < self.min_utility_threshold:
+                hui.target_utility = self.min_utility_threshold
     
     @classmethod
     def from_dict(cls, data: Dict) -> Optional["HUIMConfig"]:

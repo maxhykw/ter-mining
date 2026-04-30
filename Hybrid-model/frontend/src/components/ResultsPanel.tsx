@@ -90,6 +90,7 @@ export default function ResultsPanel({ jobId, result, mode }: Props) {
   const hasItemNames   = 'item_names'  in files;
   const hasGroundTruth = 'groundtruth' in files;
   const hasValidation  = 'validation'  in files;
+  const canShowGroundTruth = hasGroundTruth || hasValidation;
 
   // Overall validation pass: steps 1–3 must pass (1 = pass, 0 = fail)
   const step1Pass = statistics['validation_step1_pass'];
@@ -101,7 +102,7 @@ export default function ResultsPanel({ jobId, result, mode }: Props) {
       : null;
 
   const visibleTabs = ALL_TABS.filter((t) => {
-    if (t.id === 'groundtruth') return hasGroundTruth;
+    if (t.id === 'groundtruth') return canShowGroundTruth;
     if (t.id === 'validation')  return hasValidation;
     return true;
   });
@@ -189,8 +190,14 @@ export default function ResultsPanel({ jobId, result, mode }: Props) {
       )}
 
       {/* ── Ground Truth ─────────────────────────────────────────────────── */}
-      {tab === 'groundtruth' && hasGroundTruth && (
-        <GroundTruthTable jobId={jobId} mode={mode} hasItemNames={hasItemNames} hasValidation={hasValidation} />
+      {tab === 'groundtruth' && canShowGroundTruth && (
+        <GroundTruthTable
+          jobId={jobId}
+          mode={mode}
+          hasItemNames={hasItemNames}
+          hasValidation={hasValidation}
+          hasGroundTruth={hasGroundTruth}
+        />
       )}
 
       {/* ── OFAT ─────────────────────────────────────────────────────────── */}

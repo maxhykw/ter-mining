@@ -106,6 +106,15 @@ class GenerateRequest(BaseModel):
         Sets output_path to the caller-supplied job directory.
         """
         d = self.model_dump(exclude={"use_mock_llm", "dataset_name"})
+        if d.get("mode") == "huim" and d.get("huim"):
+            min_util = d["huim"]["min_utility_threshold"]
+            d["huim"]["ground_truth_huis"] = [
+                {
+                    **hui,
+                    "target_utility": max(hui["target_utility"], min_util),
+                }
+                for hui in d["huim"].get("ground_truth_huis", [])
+            ]
         d["output_path"] = output_path
         d["output_format"] = "spmf"
         return d
@@ -137,6 +146,7 @@ class JobStatusResponse(BaseModel):
     """Full status snapshot returned by GET /api/jobs/{job_id}."""
 
     job_id: str
+    mode: Literal["fim", "huim"] = "fim"
     name: Optional[str] = None
     status: Literal["pending", "running", "done", "error"]
     progress: float = 0.0

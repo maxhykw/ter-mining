@@ -48,6 +48,7 @@ async def get_job_status(job_id: str) -> JobStatusResponse:
 
     return JobStatusResponse(
         job_id=job.job_id,
+        mode=job.mode,
         name=job.name,
         status=job.status,
         progress=job.progress,
