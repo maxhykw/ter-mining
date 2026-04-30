@@ -9,7 +9,7 @@ openai:
 
 # DeepSeek API
 deepseek:
-  api_key: "sk-f20f41df7802442689a14efec0fa712e"
+  api_key: "sk-f5f6d43bbedc461a8f5ffb1f1d1e6ab5"
   base_url: "https://api.deepseek.com/v1"
   model: "deepseek-chat"
 

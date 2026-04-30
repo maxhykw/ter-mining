@@ -209,6 +209,8 @@ docker compose up -d
 
 ### LLM API Keys in Docker
 
+The LLM API key is located in Hybrid-model/configs/api_keys.yaml. Simply enter it into the page, and you can use the LLM normally (there’s no need to fill in the URL or model name).
+
 `configs/api_keys.yaml` is excluded from Docker builds to keep secrets out of images.
 
 **Option 1 — Mock mode (no LLM):** enable "Skip LLM calls (mock)" in the web UI. No API key needed.
