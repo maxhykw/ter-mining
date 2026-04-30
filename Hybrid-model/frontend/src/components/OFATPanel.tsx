@@ -25,11 +25,14 @@ const DIM_LABELS: Record<string, string> = {
   noise:             'Noise η',
   decouple_ratio:    'Decoupling Ratio rᵤ',
   max_quantity:      'Max Quantity Q_max',
-  utility_threshold: 'Utility Threshold δ',
+  utility_threshold: 'Utility Threshold δ (fraction of total TU)',
   profit_variance:   'Profit Distribution',
   vocabulary:        'Vocabulary |I|',
   num_patterns:      'Planted Patterns P',
 };
+
+// Dims whose values are categorical strings — x axis must not be coerced to numbers.
+const CATEGORICAL_DIMS = new Set(['profit_variance']);
 
 // ── Chart helpers ─────────────────────────────────────────────────────────────
 
@@ -57,7 +60,10 @@ function buildJobCharts(rows: OFATJobRow[], mode: 'fim' | 'huim') {
     color: PALETTE[i % PALETTE.length],
   }));
 
+  const dimName = rows[0]?.dimension ?? '';
+  const isCategorical = CATEGORICAL_DIMS.has(dimName);
   const xVals = [...new Set(rows.map((r) => r.value))].sort((a, b) => {
+    if (isCategorical) return String(a).localeCompare(String(b));
     const na = Number(a), nb = Number(b);
     if (!isNaN(na) && !isNaN(nb)) return na - nb;
     return String(a).localeCompare(String(b));
@@ -278,19 +284,48 @@ export default function OFATPanel({ jobId, mode }: Props) {
               </select>
             </div>
 
-            {jobCharts && (
-              <div className="space-y-8">
-                <TrendChart title="Algorithm Runtime (ms)" yLabel="ms"
-                  points={jobCharts.runtimePts} series={jobCharts.series} xLabel={jobDimLabel}
-                  yFmt={(v) => v == null ? '' : v >= 1000 ? `${(v/1000).toFixed(1)}s` : `${v.toFixed(0)}ms`} />
-                <TrendChart title="Number of Patterns Extracted" yLabel="#patterns"
-                  points={jobCharts.patternPts} series={jobCharts.series} xLabel={jobDimLabel}
-                  yFmt={(v) => v == null ? '' : v.toLocaleString()} />
-                <TrendChart title="Recall on Planted Patterns" yLabel="recall"
-                  points={jobCharts.recallPts} series={jobCharts.series} xLabel={jobDimLabel}
-                  yFmt={(v) => v == null ? '' : `${(v * 100).toFixed(0)}%`} />
-              </div>
-            )}
+            {jobCharts && (() => {
+              // Hide the recall chart when no row has a real recall value
+              // (config defines no planted patterns / HUIs). A flat 100%
+              // line was previously rendered, which is misleading.
+              const hasRecall = jobRows.some((r) => r.recall !== null);
+              const hasCapped = jobRows.some((r) => r.capped);
+              const hasError  = jobRows.some((r) => r.error);
+              return (
+                <div className="space-y-8">
+                  {hasCapped && (
+                    <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      One or more variants returned more HUIs than the streaming cap;
+                      the displayed count is the cap, not the true total.
+                    </div>
+                  )}
+                  {hasError && mode === 'huim' && (
+                    <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                      Some variants failed (timeout or SPMF error). They appear as missing points.
+                    </div>
+                  )}
+                  <TrendChart title="Algorithm Runtime (ms)" yLabel="ms"
+                    points={jobCharts.runtimePts} series={jobCharts.series} xLabel={jobDimLabel}
+                    yFmt={(v) => v == null ? '' : v >= 1000 ? `${(v/1000).toFixed(1)}s` : `${v.toFixed(0)}ms`} />
+                  <TrendChart
+                    title={mode === 'huim' ? 'Number of HUIs Extracted' : 'Number of Patterns Extracted'}
+                    yLabel={mode === 'huim' ? '#HUIs' : '#patterns'}
+                    points={jobCharts.patternPts} series={jobCharts.series} xLabel={jobDimLabel}
+                    yFmt={(v) => v == null ? '' : v.toLocaleString()} />
+                  {hasRecall ? (
+                    <TrendChart
+                      title={mode === 'huim' ? 'Recall on Planted HUIs' : 'Recall on Planted Patterns'}
+                      yLabel="recall"
+                      points={jobCharts.recallPts} series={jobCharts.series} xLabel={jobDimLabel}
+                      yFmt={(v) => v == null ? '' : `${(v * 100).toFixed(0)}%`} />
+                  ) : (
+                    <div className="text-xs text-slate-400 italic">
+                      Recall chart hidden — no planted {mode === 'huim' ? 'HUIs' : 'patterns'} in the base config.
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </>
         )}
       </section>

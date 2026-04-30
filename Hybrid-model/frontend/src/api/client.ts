@@ -94,6 +94,10 @@ export interface OFATJobRow {
   runtime_ms: number | null;
   num_patterns: number | null;
   recall: number | null;
+  // True when the HUIM streaming parser hit its line cap (combinatorial
+  // explosion); num_patterns then under-reports the true count.
+  capped?: boolean;
+  error?: string | null;
 }
 
 export interface OFATJobResult {

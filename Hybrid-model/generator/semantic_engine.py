@@ -75,11 +75,48 @@ Requirements:
 - Patterns should be semantically meaningful (e.g., breakfast items, snack combos)
 - No two patterns should be identical
 
-Output ONLY valid JSON in this exact format:
+Output ONLY valid JSON in this exact format (key MUST be "patterns_fim"):
 {{
-  "patterns": [
+  "patterns_fim": [
     {{"itemset": [1, 4, 7], "target_support": 0.25}},
     {{"itemset": [2, 9],    "target_support": 0.15}},
+    ...
+  ]
+}}"""
+
+    HUIM_PATTERN_GENERATION_PROMPT = """You are an expert in retail shopping behavior \
+for a {domain}, generating ground-truth itemsets for High Utility Itemset Mining (HUIM).
+
+Given the following items (item_id: item_name):
+{items_sample}
+
+Profit context: items have unit profits in [{profit_min}, {profit_max}] (currency units).
+Quantity context: each item appears in a transaction with quantity in \
+[{qty_min}, {qty_max}].
+
+Generate exactly {num_patterns} realistic high-utility purchasing patterns.
+Each pattern is BOTH:
+  • a frequent itemset (planted with target_support so it appears often enough to mine)
+  • a high-utility itemset (HUI) with a target_utility above the threshold δ = {min_utility}
+
+Choose item IDs only from the list above.
+
+Requirements:
+- Each pattern must contain 2 to 4 item IDs
+- target_support is a float between 0.05 and 0.40
+- The SUM of all target_support values must be strictly less than {max_total_support:.2f}
+- target_utility is an INTEGER ≥ {min_utility} (the minimum utility threshold)
+- target_utility should be plausible given profit/quantity ranges and target_support \
+(rough scale: target_support × num_transactions × |itemset| × avg(profit) × avg(qty))
+- Patterns should be semantically meaningful (e.g. premium electronics bundles, \
+high-margin combos)
+- No two patterns share the same itemset
+
+Output ONLY valid JSON in this exact format (key MUST be "patterns_huim"):
+{{
+  "patterns_huim": [
+    {{"itemset": [3, 17, 42], "target_support": 0.25, "target_utility": 5000}},
+    {{"itemset": [5, 99],     "target_support": 0.10, "target_utility": 6000}},
     ...
   ]
 }}"""
@@ -258,7 +295,7 @@ Requirements:
         item_names: Dict[int, str]
     ) -> List:
         """
-        Generate ground-truth patterns using LLM based on item names.
+        Generate ground-truth FIM patterns using LLM based on item names.
 
         Must be called after item names are generated so LLM has semantic context.
 
@@ -271,17 +308,8 @@ Requirements:
         from .config import GroundTruthPattern
 
         num_patterns = self.llm_config.num_patterns
-        noise_ratio = self.config.noise_ratio
-
-        # Max total support LLM is allowed to use (leave room for noise transactions)
-        # Use 0.90 of available space as safety margin
-        max_total_support = (1.0 - noise_ratio) * 0.90
-
-        # Use up to 80 items in the prompt to avoid token overflow
-        sample_items = dict(list(item_names.items())[:80])
-        items_sample = "\n".join(
-            f"  {item_id}: {name}" for item_id, name in sample_items.items()
-        )
+        max_total_support = self._max_total_support()
+        items_sample = self._format_items_sample(item_names)
 
         prompt = self.PATTERN_GENERATION_PROMPT.format(
             domain=self.domain,
@@ -292,23 +320,21 @@ Requirements:
 
         try:
             response = self.client.generate_json(prompt, max_tokens=2000)
-            raw_patterns = response.get("patterns", [])
+            # Tolerate older "patterns" key returned by some prompts/models.
+            raw_patterns = (
+                response.get("patterns_fim")
+                or response.get("patterns")
+                or []
+            )
 
             valid_item_ids = set(item_names.keys())
-            patterns = []
+            patterns: List[GroundTruthPattern] = []
 
             for p in raw_patterns:
-                itemset = p.get("itemset", [])
-                target_support = p.get("target_support", 0.1)
-
-                # Validate item IDs
-                itemset = [int(i) for i in itemset if int(i) in valid_item_ids]
+                itemset = self._coerce_itemset(p.get("itemset", []), valid_item_ids)
                 if len(itemset) < 2:
                     continue
-
-                # Clamp support to valid range
-                target_support = max(0.05, min(0.40, float(target_support)))
-
+                target_support = max(0.05, min(0.40, float(p.get("target_support", 0.1))))
                 patterns.append(GroundTruthPattern(
                     itemset=itemset,
                     target_support=target_support
@@ -318,25 +344,181 @@ Requirements:
                 print("Warning: LLM returned no valid patterns, falling back to empty list.")
                 return []
 
-            # Post-processing: if LLM ignored the constraint, scale down proportionally
-            total_support = sum(p.target_support for p in patterns)
-            if total_support > max_total_support:
-                print(f"Warning: LLM total support {total_support:.3f} exceeds limit "
-                      f"{max_total_support:.3f} — scaling down proportionally.")
-                scale = max_total_support / total_support
-                patterns = [
-                    GroundTruthPattern(
-                        itemset=p.itemset,
-                        target_support=round(p.target_support * scale, 3)
-                    )
-                    for p in patterns
-                ]
-
-            return patterns
+            return self._scale_patterns_to_budget(patterns, max_total_support)
 
         except Exception as e:
             print(f"Warning: LLM pattern generation failed: {e}")
             return []
+
+    def generate_huim_patterns(
+        self,
+        item_names: Dict[int, str]
+    ) -> Tuple[List, List]:
+        """
+        Generate ground-truth HUIM patterns using LLM.
+
+        Each pattern is BOTH a frequent itemset (planted via target_support) and a
+        High-Utility Itemset (HUI) annotated with a target_utility ≥ δ.
+
+        Returns a pair (patterns, huis) where:
+          • patterns → assign to ``config.groundtruth`` (drives planting in
+            transactions so the HUI actually appears).
+          • huis     → assign to ``config.huim.ground_truth_huis`` (drives the
+            HUIM utility-boost step and Step-3 HUIM recall validation).
+
+        If the HUIM config is missing the method falls back to FIM patterns and
+        returns an empty HUI list.
+
+        Args:
+            item_names: Dict mapping item_id to item name (from generate())
+        """
+        from .config import GroundTruthPattern, GroundTruthHUI
+
+        if self.config.huim is None:
+            return self.generate_patterns(item_names), []
+
+        huim_cfg = self.config.huim
+        num_patterns = self.llm_config.num_patterns
+        max_total_support = self._max_total_support()
+        items_sample = self._format_items_sample(item_names)
+
+        prompt = self.HUIM_PATTERN_GENERATION_PROMPT.format(
+            domain=self.domain,
+            items_sample=items_sample,
+            num_patterns=num_patterns,
+            max_total_support=max_total_support,
+            profit_min=huim_cfg.profit_range[0],
+            profit_max=huim_cfg.profit_range[1],
+            qty_min=huim_cfg.quantity_range[0],
+            qty_max=huim_cfg.quantity_range[1],
+            min_utility=huim_cfg.min_utility_threshold,
+        )
+
+        try:
+            response = self.client.generate_json(prompt, max_tokens=2000)
+            raw_patterns = (
+                response.get("patterns_huim")
+                or response.get("patterns")
+                or []
+            )
+
+            valid_item_ids = set(item_names.keys())
+            min_util = huim_cfg.min_utility_threshold
+            patterns: List[GroundTruthPattern] = []
+            huis:     List[GroundTruthHUI]    = []
+
+            for p in raw_patterns:
+                itemset = self._coerce_itemset(p.get("itemset", []), valid_item_ids)
+                if len(itemset) < 2:
+                    continue
+                target_support = max(0.05, min(0.40, float(p.get("target_support", 0.1))))
+
+                # target_utility: clamp to ≥ δ so the planted HUI passes the
+                # threshold even if the LLM under-shot. Use 1.5×δ as fallback.
+                try:
+                    target_utility = int(p.get("target_utility", min_util * 2))
+                except (TypeError, ValueError):
+                    target_utility = int(min_util * 2)
+                target_utility = max(min_util, target_utility)
+
+                patterns.append(GroundTruthPattern(
+                    itemset=itemset,
+                    target_support=target_support,
+                ))
+                huis.append(GroundTruthHUI(
+                    itemset=itemset,
+                    target_utility=target_utility,
+                ))
+
+            if not patterns:
+                print("Warning: LLM returned no valid HUIM patterns, falling back to empty list.")
+                return [], []
+
+            patterns = self._scale_patterns_to_budget(patterns, max_total_support)
+            patterns = self._ensure_huim_support_diversity(patterns)
+            return patterns, huis
+
+        except Exception as e:
+            print(f"Warning: LLM HUIM pattern generation failed: {e}")
+            return [], []
+
+    # ── Helpers ──────────────────────────────────────────────────────────────
+
+    def _max_total_support(self) -> float:
+        """Max sum of target_support values the LLM may emit (90% of non-noise)."""
+        return (1.0 - self.config.noise_ratio) * 0.90
+
+    def _format_items_sample(self, item_names: Dict[int, str]) -> str:
+        """Format up to 80 items as ``  id: name`` lines for the prompt."""
+        sample_items = dict(list(item_names.items())[:80])
+        return "\n".join(
+            f"  {item_id}: {name}" for item_id, name in sample_items.items()
+        )
+
+    @staticmethod
+    def _coerce_itemset(raw: List, valid_ids: set) -> List[int]:
+        """Cast incoming item IDs to int, drop unknown ones, deduplicate."""
+        out: List[int] = []
+        seen: set = set()
+        for x in raw:
+            try:
+                i = int(x)
+            except (TypeError, ValueError):
+                continue
+            if i in valid_ids and i not in seen:
+                out.append(i)
+                seen.add(i)
+        return out
+
+    @staticmethod
+    def _scale_patterns_to_budget(patterns: List, max_total_support: float) -> List:
+        """If total target_support exceeds the budget, scale all of them down."""
+        from .config import GroundTruthPattern
+
+        total_support = sum(p.target_support for p in patterns)
+        if total_support <= max_total_support:
+            return patterns
+
+        print(f"Warning: LLM total support {total_support:.3f} exceeds limit "
+              f"{max_total_support:.3f} — scaling down proportionally.")
+        scale = max_total_support / total_support
+        return [
+            GroundTruthPattern(
+                itemset=p.itemset,
+                target_support=round(p.target_support * scale, 3),
+            )
+            for p in patterns
+        ]
+
+    @staticmethod
+    def _ensure_huim_support_diversity(patterns: List) -> List:
+        """Make sure HUIM patterns include at least one rare and one frequent itemset.
+
+        The validation step checks a fixed frequency threshold θ = 0.10. If all
+        planted HUIs end up above that threshold, Cell B in the decoupling table
+        stays at zero even when recall is perfect. To avoid that degenerate case,
+        force the smallest-support HUIM pattern below 0.10 when possible.
+        """
+        if len(patterns) < 2:
+            return patterns
+
+        supports = [p.target_support for p in patterns]
+        if any(s < 0.10 for s in supports) and any(s >= 0.10 for s in supports):
+            return patterns
+
+        # Force a rare planted HUI by lowering the smallest-support pattern.
+        idx_min = min(range(len(patterns)), key=lambda i: patterns[i].target_support)
+        rare_target = 0.07
+        patterns[idx_min].target_support = rare_target
+
+        # If everything was already rare, lift the largest one slightly so we
+        # still have a frequent planted HUI for a better decoupling mix.
+        supports = [p.target_support for p in patterns]
+        if not any(s >= 0.10 for s in supports):
+            idx_max = max(range(len(patterns)), key=lambda i: patterns[i].target_support)
+            patterns[idx_max].target_support = 0.12
+
+        return patterns
 
     def save_item_names(self, output: SemanticOutput, path: str) -> None:
         """

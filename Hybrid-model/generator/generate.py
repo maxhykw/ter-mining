@@ -143,28 +143,68 @@ def generate_dataset(
         random_seed=config.statistical.random_seed
     )
     
-    # LLM pattern generation: only when groundtruth is empty AND generate_patterns is True
-    # Manual groundtruth always takes priority — if user wrote patterns in config, skip LLM.
-    if config.llm.generate_patterns and len(config.groundtruth) == 0:
+    # LLM pattern generation: dispatched on mode.
+    #   FIM  → fills ``config.groundtruth`` only (target_support).
+    #   HUIM → fills BOTH ``config.groundtruth`` (so itemsets are planted as
+    #          frequent and actually appear in transactions) AND
+    #          ``config.huim.ground_truth_huis`` (target_utility for the
+    #          utility-boost step + Step-3 HUIM recall validation).
+    # Manual groundtruth always wins — only call the LLM when the relevant
+    # ground-truth list for this mode is empty.
+    is_huim = config.mode == Mode.HUIM
+    has_manual_huim_gt = (
+        is_huim and config.huim is not None
+        and len(config.huim.ground_truth_huis) > 0
+    )
+    has_manual_fim_gt = len(config.groundtruth) > 0
+
+    needs_llm_patterns = config.llm.generate_patterns and not (
+        has_manual_huim_gt if is_huim else has_manual_fim_gt
+    )
+
+    if needs_llm_patterns:
         _log("\nNo manual groundtruth found — asking LLM to generate patterns...")
 
         # Item names must exist first so LLM has semantic context
         semantic_output_for_patterns = semantic_engine.generate()
-        llm_patterns = semantic_engine.generate_patterns(semantic_output_for_patterns.item_names)
+        item_names_for_log = semantic_output_for_patterns.item_names
 
-        if llm_patterns:
-            config.groundtruth = llm_patterns
-            _log(f"LLM generated {len(llm_patterns)} patterns:")
-            for p in llm_patterns:
-                if config.llm.print_patterns_with_names:
-                    item_names = semantic_output_for_patterns.item_names
-                    names = [item_names.get(i, f"item_{i}") for i in p.itemset]
-                    _log(f"  {names} (ids={p.itemset}, support={p.target_support})")
-                else:
-                    _log(f"  itemset={p.itemset}, target_support={p.target_support}")
+        if is_huim:
+            llm_patterns, llm_huis = semantic_engine.generate_huim_patterns(item_names_for_log)
+            if llm_patterns:
+                # Only override FIM groundtruth if the user didn't supply one;
+                # otherwise we'd silently discard their planted itemsets.
+                if not has_manual_fim_gt:
+                    config.groundtruth = llm_patterns
+                if config.huim is not None:
+                    config.huim.ground_truth_huis = llm_huis
+                _log(f"LLM generated {len(llm_patterns)} HUIM patterns:")
+                for p, h in zip(llm_patterns, llm_huis):
+                    if config.llm.print_patterns_with_names:
+                        names = [item_names_for_log.get(i, f"item_{i}") for i in p.itemset]
+                        _log(f"  {names} (ids={p.itemset}, "
+                             f"support={p.target_support}, utility={h.target_utility})")
+                    else:
+                        _log(f"  itemset={p.itemset}, target_support={p.target_support}, "
+                             f"target_utility={h.target_utility}")
+            else:
+                _log("Warning: LLM HUIM pattern generation returned nothing, "
+                     "proceeding with empty groundtruth.")
         else:
-            _log("Warning: LLM pattern generation returned nothing, proceeding with empty groundtruth.")
-    elif config.llm.generate_patterns and len(config.groundtruth) > 0:
+            llm_patterns = semantic_engine.generate_patterns(item_names_for_log)
+            if llm_patterns:
+                config.groundtruth = llm_patterns
+                _log(f"LLM generated {len(llm_patterns)} patterns:")
+                for p in llm_patterns:
+                    if config.llm.print_patterns_with_names:
+                        names = [item_names_for_log.get(i, f"item_{i}") for i in p.itemset]
+                        _log(f"  {names} (ids={p.itemset}, support={p.target_support})")
+                    else:
+                        _log(f"  itemset={p.itemset}, target_support={p.target_support}")
+            else:
+                _log("Warning: LLM pattern generation returned nothing, "
+                     "proceeding with empty groundtruth.")
+    elif config.llm.generate_patterns:
         _log("\nManual groundtruth found in config — skipping LLM pattern generation.")
 
     _progress(0.50)  # Stage 2: LLM / pattern generation done
@@ -360,7 +400,9 @@ def _run_validation(
             },
             "step3_groundtruth": {
                 "fim_support_accuracy": step3.fim_support_accuracy,
+                "fim_patterns":         step3.fim_patterns,
                 "fim_recall":           step3.fim_recall,
+                "huim_huis":            step3.huim_huis,
                 "huim_recall":          step3.huim_recall,
                 "decoupling_table":     step3.decoupling_table,
                 "overall_pass":         step3.overall_pass,

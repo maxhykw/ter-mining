@@ -30,6 +30,7 @@ class Distribution(str, Enum):
     """Supported distribution types."""
     POWER_LAW = "power_law"
     UNIFORM = "uniform"
+    CONCENTRATED = "concentrated"   # used for HUIM profit_variance OFAT
     NEGATIVE_BINOMIAL = "negative_binomial"
     GEOMETRIC = "geometric"
 

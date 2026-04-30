@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Play, Plus, Trash2, ChevronDown, ChevronUp, Info, AlertTriangle } from 'lucide-react';
 import { submitGenerate } from '../api/client';
 import type {
@@ -142,6 +142,31 @@ function Section({
 
 // ── Ground-truth editors ─────────────────────────────────────────────────────
 
+function ItemsetInput({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+  const [raw, setRaw] = useState(() => value.join(','));
+
+  useEffect(() => {
+    setRaw(value.join(','));
+  }, [value.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <input
+      type="text"
+      placeholder="itemset (e.g. 0,1,2)"
+      value={raw}
+      onChange={(e) => {
+        setRaw(e.target.value);
+        const parsed = e.target.value
+          .split(',')
+          .map((s) => parseInt(s.trim(), 10))
+          .filter((n) => !isNaN(n));
+        onChange(parsed);
+      }}
+      className="flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+    />
+  );
+}
+
 function FIMGroundTruth({
   items,
   onChange,
@@ -159,19 +184,9 @@ function FIMGroundTruth({
     <div className="col-span-2 space-y-2">
       {items.map((p, i) => (
         <div key={i} className="flex gap-2 items-center">
-          <input
-            type="text"
-            placeholder="itemset (e.g. 0,1,2)"
-            value={p.itemset.join(',')}
-            onChange={(e) =>
-              update(i, {
-                itemset: e.target.value
-                  .split(',')
-                  .map((s) => parseInt(s.trim(), 10))
-                  .filter((n) => !isNaN(n)),
-              })
-            }
-            className="flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          <ItemsetInput
+            value={p.itemset}
+            onChange={(v) => update(i, { itemset: v })}
           />
           <input
             type="number"
@@ -215,19 +230,9 @@ function HUIMGroundTruth({
     <div className="col-span-2 space-y-2">
       {items.map((p, i) => (
         <div key={i} className="flex gap-2 items-center">
-          <input
-            type="text"
-            placeholder="itemset (e.g. 0,1,2)"
-            value={p.itemset.join(',')}
-            onChange={(e) =>
-              update(i, {
-                itemset: e.target.value
-                  .split(',')
-                  .map((s) => parseInt(s.trim(), 10))
-                  .filter((n) => !isNaN(n)),
-              })
-            }
-            className="flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          <ItemsetInput
+            value={p.itemset}
+            onChange={(v) => update(i, { itemset: v })}
           />
           <input
             type="number"
@@ -249,6 +254,103 @@ function HUIMGroundTruth({
       >
         <Plus size={13} /> Add HUI
       </button>
+    </div>
+  );
+}
+
+function ThresholdPresets({
+  value,
+  onChange,
+  presets,
+  label,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  presets: Array<{ label: string; value: number; hint: string }>;
+  label: string;
+}) {
+  return (
+    <div className="col-span-2 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-slate-500">{label}</span>
+        <span className="text-[11px] text-slate-400">Quick picks</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {presets.map((preset) => {
+          const active = preset.value === value;
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              title={preset.hint}
+              onClick={() => onChange(preset.value)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700'
+              }`}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function RecommendationCard({
+  title,
+  lower,
+  upper,
+  value,
+  onApplyLower,
+  onApplyUpper,
+}: {
+  title: string;
+  lower: number;
+  upper: number;
+  value: number;
+  onApplyLower: () => void;
+  onApplyUpper: () => void;
+}) {
+  const roundedLower = Math.round(lower);
+  const roundedUpper = Math.round(upper);
+  const tooLow = value < roundedLower;
+  return (
+    <div className="col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-slate-600">{title}</span>
+        <span className="text-[11px] text-slate-400">based on current params</span>
+      </div>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <div>
+          <span className="text-slate-500">Recommended range: </span>
+          <span className="font-semibold text-slate-700">{roundedLower.toLocaleString()} - {roundedUpper.toLocaleString()}</span>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onApplyLower}
+            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+          >
+            Use lower bound
+          </button>
+          <button
+            type="button"
+            onClick={onApplyUpper}
+            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+          >
+            Use upper bound
+          </button>
+        </div>
+      </div>
+      {tooLow && (
+        <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-2">
+          Current min utility ({Math.round(value).toLocaleString()}) is below the recommended lower bound.
+          Validation may explode in runtime or disk usage.
+        </div>
+      )}
     </div>
   );
 }
@@ -296,11 +398,37 @@ export default function GeneratorForm({ onJobCreated }: Props) {
       huim: f.huim ? { ...f.huim, [key]: value } : null,
     }));
 
+  const recommendHuimMinUtility = () => {
+    const huim = form.huim;
+    if (!huim) {
+      return { lower: 0, upper: 0 };
+    }
+
+    const avgProfit = (huim.profit_range[0] + huim.profit_range[1]) / 2;
+    const avgQuantity = (huim.quantity_range[0] + huim.quantity_range[1]) / 2;
+    const estimatedTotalUtility =
+      form.num_transactions * form.avg_length * avgProfit * avgQuantity;
+
+    const decoupleFactor = 1 + huim.decouple_ratio * 0.8;
+    const quantityFactor = 1 + Math.max(0, huim.quantity_range[1] - 5) * 0.03;
+    const lower = Math.max(
+      500,
+      estimatedTotalUtility * 0.0025 * decoupleFactor * quantityFactor
+    );
+    const upper = Math.max(
+      lower + 500,
+      estimatedTotalUtility * 0.0075 * decoupleFactor * quantityFactor
+    );
+
+    return { lower, upper };
+  };
+
   function switchMode(mode: 'fim' | 'huim') {
     setForm(mode === 'fim' ? { ...DEFAULT_FIM_REQUEST } : { ...DEFAULT_HUIM_REQUEST });
   }
 
   const isHuim = form.mode === 'huim';
+  const huimRecommendation = recommendHuimMinUtility();
 
   // ── Cross-field parameter warnings ──────────────────────────────────────────
   const warnings = useMemo(() => {
@@ -337,8 +465,17 @@ export default function GeneratorForm({ onJobCreated }: Props) {
       }
     }
 
+    if (isHuim && form.huim) {
+      const lowerBound = Math.round(huimRecommendation.lower);
+      if (form.huim.min_utility_threshold < lowerBound) {
+        msgs.push(
+          `min_utility_threshold (${form.huim.min_utility_threshold.toLocaleString()}) is below the recommended lower bound (${lowerBound.toLocaleString()}).`
+        );
+      }
+    }
+
     return msgs;
-  }, [form.avg_length, form.num_items, form.density, form.noise_ratio, form.groundtruth, isHuim]);
+  }, [form.avg_length, form.num_items, form.density, form.noise_ratio, form.groundtruth, form.huim, isHuim, huimRecommendation]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -600,6 +737,14 @@ export default function GeneratorForm({ onJobCreated }: Props) {
               onChange={(v) => setHuim('min_utility_threshold', v)}
             />
           </Field>
+          <RecommendationCard
+            title="Recommended min utility interval"
+            lower={huimRecommendation.lower}
+            upper={huimRecommendation.upper}
+            value={form.huim.min_utility_threshold}
+            onApplyLower={() => setHuim('min_utility_threshold', Math.round(huimRecommendation.lower))}
+            onApplyUpper={() => setHuim('min_utility_threshold', Math.round(huimRecommendation.upper))}
+          />
           <Field>
             <Label hint="Fraction of items with decoupled profit/utility">Decouple Ratio</Label>
             <NumberInput

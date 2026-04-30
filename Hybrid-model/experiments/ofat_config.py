@@ -73,25 +73,25 @@ HUIM_DIMENSIONS = {
     "utility_threshold": {
         "values": [500, 1000, 3000, 8000, 20000],
         "param_key": "min_utility_threshold",
-        "algorithms": ["HUI-Miner"],
+        "algorithms": ["hui_miner"],
         "description": "Utility threshold δ"
     },
     "max_quantity": {
         "values": [2, 5, 10, 20, 50],
         "param_key": "max_quantity",
-        "algorithms": ["HUI-Miner"],
+        "algorithms": ["hui_miner"],
         "description": "Maximum quantity Qmax"
     },
     "decouple_ratio": {
         "values": [0.0, 0.10, 0.25, 0.50],
         "param_key": "decouple_ratio",
-        "algorithms": ["HUI-Miner"],
+        "algorithms": ["hui_miner"],
         "description": "Decoupling ratio ru"
     },
     "profit_variance": {
         "values": ["uniform", "power_law", "concentrated"],
         "param_key": "profit_distribution",
-        "algorithms": ["HUI-Miner"],
+        "algorithms": ["hui_miner"],
         "description": "Profit distribution type"
     }
 }
@@ -135,15 +135,14 @@ HUIM_BASE_CONFIG = {
     "avg_length": 8,
     "density": 0.04,
     "groundtruth": [
-        {"itemset": [5, 23], "target_support": 0.12, "target_utility_ratio": 0.08},
-        {"itemset": [11, 45, 78], "target_support": 0.08, "target_utility_ratio": 0.15}
+        {"itemset": [5, 23], "target_support": 0.12},
+        {"itemset": [11, 45, 78], "target_support": 0.08}
     ],
     "pattern_overlap": 0.0,
     "noise_ratio": 0.15,
     "huim": {
         "profit_range": [1, 100],
         "quantity_range": [1, 5],
-        "max_quantity": 5,
         "profit_distribution": "power_law",
         "quantity_distribution": "uniform",
         "decouple_ratio": 0.3,

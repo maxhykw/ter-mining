@@ -7,9 +7,25 @@ Executes SPMF algorithms for validation and experiments.
 import os
 import subprocess
 import tempfile
+import time
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 from pathlib import Path
+
+# Cap on how many HUI lines we are willing to scan from a single HUI-Miner
+# output file before declaring the result ``capped``. Above this, we stop
+# matching against ground truth (recall is already determined or unrecoverable)
+# but keep counting lines up to a hard ceiling so we still report a useful
+# lower bound on ``num_huis``. Prevents Python-side OOM on dense, low-δ runs
+# that produce 10M+ HUIs.
+_HUIM_STREAM_LINE_CAP = 1_000_000
+
+# Hard cap on the SPMF output file size (bytes). HUI-Miner with a too-low δ
+# can write tens of GB to /tmp before Python ever sees the file, filling the
+# user's disk. We poll the file size while SPMF is running and kill the JVM
+# once this ceiling is hit. 256 MB is enough to detect a degenerate run while
+# still preserving disk space.
+_HUIM_DISK_CAP_BYTES = 256 * 1024 * 1024
 
 
 class SPMFRunner:
@@ -72,8 +88,10 @@ class SPMFRunner:
         dataset_path = os.path.abspath(dataset_path)
 
         # Generate output path if not provided
+        cleanup_output = output_path is None
         if output_path is None:
-            output_path = tempfile.mktemp(suffix='.txt')
+            with tempfile.NamedTemporaryFile(suffix='.txt', delete=False) as tmp:
+                output_path = tmp.name
         output_path = os.path.abspath(output_path)
 
         # Convert support to percentage for SPMF
@@ -132,6 +150,12 @@ class SPMFRunner:
                 "patterns": [],
                 "num_patterns": 0
             }
+        finally:
+            if cleanup_output and os.path.exists(output_path):
+                try:
+                    os.unlink(output_path)
+                except OSError:
+                    pass
     
     def run_huim(
         self,
@@ -160,8 +184,10 @@ class SPMFRunner:
         # Ensure absolute paths for SPMF (it requires absolute paths)
         dataset_path = os.path.abspath(dataset_path)
 
+        cleanup_output = output_path is None
         if output_path is None:
-            output_path = tempfile.mktemp(suffix='.txt')
+            with tempfile.NamedTemporaryFile(suffix='.txt', delete=False) as tmp:
+                output_path = tmp.name
         output_path = os.path.abspath(output_path)
 
         cmd = [
@@ -213,6 +239,12 @@ class SPMFRunner:
                 "huis": [],
                 "num_huis": 0
             }
+        finally:
+            if cleanup_output and os.path.exists(output_path):
+                try:
+                    os.unlink(output_path)
+                except OSError:
+                    pass
     
     def _parse_fim_output(self, output_path: str) -> List[Dict]:
         """Parse FIM output file."""
@@ -246,6 +278,209 @@ class SPMFRunner:
         
         return patterns
     
+    def run_huim_streaming(
+        self,
+        dataset_path: str,
+        min_utility: int,
+        ground_truth_itemsets: List[FrozenSet[int]],
+        algorithm: str = "hui_miner",
+        heap: str = "2g",
+        timeout_s: int = 300,
+        line_cap: int = _HUIM_STREAM_LINE_CAP,
+    ) -> Dict:
+        """
+        HUIM mining with **streaming** ground-truth matching.
+
+        Unlike ``run_huim`` (which materialises every mined HUI as a Python
+        dict), this scans the SPMF output line-by-line and only retains
+        information for itemsets present in ``ground_truth_itemsets``. On
+        dense data with low δ, HUI-Miner can return 10M+ HUIs — loading them
+        all into memory blows up the Python process. This method has bounded
+        memory: O(|ground_truth|) regardless of dataset size.
+
+        Args:
+            dataset_path: SPMF HUIM-format .dat file
+            min_utility: δ threshold passed to HUI-Miner
+            ground_truth_itemsets: planted HUIs to look for (frozensets)
+            algorithm: one of ``HUIM_ALGORITHMS`` keys
+            heap: ``-Xmx`` value for the Java subprocess
+            timeout_s: hard wall-clock cap before subprocess.TimeoutExpired
+            line_cap: stop *matching* once this many #UTIL lines are seen
+                (still counts further lines until 2× cap, then bails)
+
+        Returns dict with keys:
+            success, error, num_huis, recall, details, capped, runtime_ms
+        """
+        if algorithm not in self.HUIM_ALGORITHMS:
+            return {
+                "success": False,
+                "error": f"Unknown HUIM algorithm: {algorithm}",
+                "num_huis": 0,
+                "recall": 0.0,
+                "details": [],
+                "capped": False,
+            }
+
+        algo_name = self.HUIM_ALGORITHMS[algorithm]
+        dataset_path = os.path.abspath(dataset_path)
+        with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as tmp:
+            output_path = tmp.name
+
+        cmd = [
+            "java", f"-Xmx{heap}", "-jar", os.path.abspath(self.spmf_jar),
+            "run", algo_name,
+            dataset_path, output_path,
+            str(int(min_utility)),
+        ]
+
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+
+            start_time = time.time()
+            stdout_chunks: List[str] = []
+            stderr_chunks: List[str] = []
+            capped_by_disk = False
+
+            while True:
+                if proc.poll() is not None:
+                    break
+
+                if time.time() - start_time > timeout_s:
+                    proc.kill()
+                    stdout, stderr = proc.communicate()
+                    stdout_chunks.append(stdout or "")
+                    stderr_chunks.append(stderr or "")
+                    return {
+                        "success": False,
+                        "error": f"SPMF timeout after {timeout_s}s "
+                                 f"(δ={int(min_utility)} likely too low)",
+                        "num_huis": 0,
+                        "recall": 0.0,
+                        "details": [],
+                        "capped": False,
+                    }
+
+                if os.path.exists(output_path):
+                    try:
+                        if os.path.getsize(output_path) > _HUIM_DISK_CAP_BYTES:
+                            capped_by_disk = True
+                            proc.kill()
+                            stdout, stderr = proc.communicate()
+                            stdout_chunks.append(stdout or "")
+                            stderr_chunks.append(stderr or "")
+                            return {
+                                "success": False,
+                                "error": (
+                                    f"SPMF output exceeded disk cap of "
+                                    f"{_HUIM_DISK_CAP_BYTES // (1024 * 1024)} MB "
+                                    f"while mining HUIM (δ={int(min_utility)})."
+                                ),
+                                "num_huis": 0,
+                                "recall": 0.0,
+                                "details": [],
+                                "capped": True,
+                            }
+                    except OSError:
+                        pass
+
+                time.sleep(0.2)
+
+            stdout, stderr = proc.communicate()
+            stdout_chunks.append(stdout or "")
+            stderr_chunks.append(stderr or "")
+
+            stdout_text = "".join(stdout_chunks)
+            stderr_text = "".join(stderr_chunks)
+
+            if proc.returncode != 0:
+                err = (stderr_text or stdout_text or "").strip()[:500]
+                return {
+                    "success": False,
+                    "error": err or ("SPMF run failed" if not capped_by_disk else "SPMF run aborted after disk cap"),
+                    "num_huis": 0,
+                    "recall": 0.0,
+                    "details": [],
+                    "capped": capped_by_disk,
+                }
+
+            runtime_ms = self._extract_runtime(stdout_text)
+
+            # Stream-scan the output file
+            target: Set[FrozenSet[int]] = set(ground_truth_itemsets)
+            found: Dict[FrozenSet[int], int] = {}    # itemset → mined utility
+            num_huis = 0
+            capped = False
+            hard_cap = line_cap * 2
+
+            if os.path.exists(output_path):
+                with open(output_path, "r") as f:
+                    for line in f:
+                        if "#UTIL:" not in line:
+                            continue
+                        num_huis += 1
+                        if num_huis > hard_cap:
+                            capped = True
+                            break
+                        if num_huis > line_cap:
+                            capped = True
+                            continue   # keep counting, stop matching
+                        if not target or len(found) == len(target):
+                            continue
+                        head, _, tail = line.partition("#UTIL:")
+                        head = head.strip()
+                        if not head:
+                            continue
+                        try:
+                            items = frozenset(int(x) for x in head.split())
+                        except ValueError:
+                            continue
+                        if items in target and items not in found:
+                            try:
+                                found[items] = int(tail.strip())
+                            except ValueError:
+                                found[items] = 0
+
+            details = []
+            for gt in ground_truth_itemsets:
+                detail = {"itemset": sorted(gt), "found": gt in found}
+                if gt in found:
+                    detail["mined_utility"] = found[gt]
+                details.append(detail)
+
+            recall = (
+                len(found) / len(ground_truth_itemsets)
+                if ground_truth_itemsets else 0.0
+            )
+
+            return {
+                "success": True,
+                "num_huis": num_huis,
+                "recall": recall,
+                "details": details,
+                "capped": capped,
+                "runtime_ms": runtime_ms,
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+                "num_huis": 0,
+                "recall": 0.0,
+                "details": [],
+                "capped": False,
+            }
+        finally:
+            if os.path.exists(output_path):
+                try:
+                    os.unlink(output_path)
+                except OSError:
+                    pass
+
     def _parse_huim_output(self, output_path: str) -> List[Dict]:
         """Parse HUIM output file."""
         huis = []

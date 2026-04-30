@@ -196,15 +196,38 @@ class HUIMGenerator:
         high_freq_items = [item_id for item_id, _ in sorted_by_freq[:n_decouple]]
         low_freq_items = [item_id for item_id, _ in sorted_by_freq[-n_decouple:]]
 
+        # Cell-B candidates should be rare but not too rare to ever exceed
+        # the utility threshold. Approximate min support required with max
+        # profit and average quantity for rare-profitable sampling.
+        avg_rare_qty = max(
+            self.huim_config.quantity_range[0],
+            (max(self.huim_config.quantity_range[0], self.huim_config.quantity_range[1] // 2)
+             + self.huim_config.quantity_range[1]) / 2.0,
+        )
+        denom = self.config.num_transactions * self.huim_config.profit_range[1] * max(avg_rare_qty, 1)
+        min_support_for_cell_b = (
+            self.huim_config.min_utility_threshold / denom
+            if denom > 0 else 0.0
+        )
+
+        # Validation uses support_threshold=0.1 for decoupling table.
+        support_threshold = 0.1
+        viable_rare_items = [
+            item_id
+            for item_id, freq in sorted_by_freq
+            if min_support_for_cell_b <= freq < support_threshold
+        ]
+
         # Sort items by profit (descending)
         sorted_by_profit = sorted(profits.items(), key=lambda x: x[1], reverse=True)
         high_profit_items = [item_id for item_id, _ in sorted_by_profit[:n_decouple]]
         low_profit_items = [item_id for item_id, _ in sorted_by_profit[-n_decouple:]]
 
         # Cell B: rare but profitable
-        # Take low frequency items and give them high profit
+        # Prefer viable rare items (rare yet frequent enough to cross δ).
         rare_profitable = []
-        for item_id in low_freq_items:
+        cell_b_source = viable_rare_items if viable_rare_items else low_freq_items
+        for item_id in cell_b_source:
             if len(rare_profitable) >= n_decouple // 2:
                 break
             if item_id not in high_freq_items:  # Make sure it's actually rare
@@ -214,7 +237,7 @@ class HUIMGenerator:
 
         # If still not enough, force some items
         if len(rare_profitable) < n_decouple // 2:
-            for item_id in low_freq_items:
+            for item_id in cell_b_source:
                 if item_id not in rare_profitable:
                     profits[item_id] = np.random.randint(int(max_profit * 0.7), max_profit + 1)
                     rare_profitable.append(item_id)

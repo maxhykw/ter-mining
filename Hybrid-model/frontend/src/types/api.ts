@@ -98,7 +98,7 @@ export const DEFAULT_FIM_REQUEST: GenerateRequest = {
     provider: 'deepseek',
     domain: 'grocery_store',
     generate_names: true,
-    generate_patterns: false,
+    generate_patterns: true,
     num_patterns: 5,
     print_patterns_with_names: true,
   },

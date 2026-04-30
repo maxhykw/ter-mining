@@ -504,31 +504,51 @@ class Validator:
             else:
                 result.fim_recall = {"error": "SPMF not available — only support accuracy checked"}
         
-        # HUIM validation
+        # HUIM validation — uses streaming ground-truth matcher to bound
+        # Python memory at O(|ground_truth|). The naive run_huim path
+        # materialises every mined HUI; on dense data with low δ this
+        # blows up to multi-GB and OOMs the process.
         if self.spmf_runner and config.mode == Mode.HUIM and config.huim and config.huim.ground_truth_huis:
-            huim_result = self.spmf_runner.run_huim(
+            gt_itemsets = [
+                frozenset(h.itemset) for h in config.huim.ground_truth_huis
+            ]
+            huim_result = self.spmf_runner.run_huim_streaming(
                 dataset_path=dataset_path,
                 min_utility=config.huim.min_utility_threshold,
-                algorithm="hui_miner"
+                ground_truth_itemsets=gt_itemsets,
+                algorithm="hui_miner",
+                heap="512m",
+                timeout_s=180,
+                line_cap=200_000,
             )
-            
+
             if huim_result["success"]:
-                gt_huis = [
-                    {"itemset": h.itemset, "target_utility": h.target_utility}
+                # Annotate streaming details with target_utility from config
+                target_lookup = {
+                    frozenset(h.itemset): h.target_utility
                     for h in config.huim.ground_truth_huis
-                ]
-                recall, details = self.spmf_runner.compute_recall(
-                    mined_patterns=huim_result["huis"],
-                    ground_truth=gt_huis,
-                    is_huim=True
-                )
-                
+                }
+                details = []
+                for d in huim_result["details"]:
+                    detail = {
+                        "itemset": d["itemset"],
+                        "found": d["found"],
+                        "target_utility": target_lookup.get(
+                            frozenset(d["itemset"]), 0
+                        ),
+                    }
+                    if "mined_utility" in d:
+                        detail["mined_utility"] = d["mined_utility"]
+                    details.append(detail)
+
+                recall = huim_result["recall"]
                 result.huim_huis = details
                 result.huim_recall = {
                     "value": round(recall, 3),
                     "threshold": self.THRESHOLDS["recall_min"],
                     "pass": recall >= self.THRESHOLDS["recall_min"],
-                    "num_mined": huim_result["num_huis"]
+                    "num_mined": huim_result["num_huis"],
+                    "capped": huim_result.get("capped", False),
                 }
             else:
                 result.huim_recall = {"error": huim_result.get("error", "Unknown error")}

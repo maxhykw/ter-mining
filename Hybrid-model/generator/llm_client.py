@@ -241,13 +241,61 @@ class MockLLMClient(LLMClientBase):
     
     def generate_json(self, prompt: str, max_tokens: int = 2000) -> Dict:
         """Generate mock JSON with realistic items."""
-        # Parse the prompt to determine what's requested
-        if "item names" in prompt.lower() or "items" in prompt.lower():
-            return self._generate_items_json(prompt)
-        elif "cooccurrence" in prompt.lower() or "co-occurrence" in prompt.lower():
+        # Order matters: pattern prompts contain "items_sample" too, so they
+        # must be detected BEFORE the generic "items" branch.
+        lowered = prompt.lower()
+        if "patterns_huim" in lowered:
+            return self._generate_patterns_json(prompt, huim=True)
+        if "patterns_fim" in lowered or "ground-truth purchasing patterns" in lowered:
+            return self._generate_patterns_json(prompt, huim=False)
+        if "cooccurrence" in lowered or "co-occurrence" in lowered:
             return self._generate_cooccurrence_json(prompt)
-        else:
-            return {"status": "mock_response"}
+        if "item names" in lowered or "items" in lowered:
+            return self._generate_items_json(prompt)
+        return {"status": "mock_response"}
+
+    def _generate_patterns_json(self, prompt: str, huim: bool) -> Dict:
+        """Generate mock FIM/HUIM ground-truth patterns from a pattern prompt."""
+        import re
+
+        # Number of patterns to emit (default 5)
+        num_match = re.search(r'exactly\s+(\d+)', prompt, re.IGNORECASE)
+        num_patterns = int(num_match.group(1)) if num_match else 5
+
+        # Recover the item IDs the prompt offered (lines like "  42: name")
+        ids = []
+        for line in prompt.splitlines():
+            m = re.match(r'\s*(\d+)\s*:\s*\S', line)
+            if m:
+                ids.append(int(m.group(1)))
+        if not ids:
+            ids = list(range(1, 81))
+
+        # Spread itemsets across the available IDs without overlap
+        patterns = []
+        i = 0
+        for k in range(num_patterns):
+            size = 2 + (k % 3)  # 2, 3, 4, 2, 3, 4 ...
+            if i + size > len(ids):
+                i = 0
+            itemset = sorted(ids[i:i + size])
+            i += size
+            base = {
+                "itemset": itemset,
+                "target_support": round(0.05 + 0.03 * (k % 5), 3),
+            }
+            if huim:
+                # Pull min_utility threshold out of the prompt; use 2× as utility
+                util_match = re.search(
+                    r'(?:δ\s*=\s*|threshold\s*[≥>=]+\s*)(\d+)',
+                    prompt,
+                )
+                min_util = int(util_match.group(1)) if util_match else 1000
+                base["target_utility"] = int(min_util * 2 + k * 250)
+            patterns.append(base)
+
+        key = "patterns_huim" if huim else "patterns_fim"
+        return {key: patterns}
     
     def _generate_items_json(self, prompt: str) -> Dict:
         """Generate mock items JSON."""

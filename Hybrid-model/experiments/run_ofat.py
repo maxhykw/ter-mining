@@ -22,6 +22,7 @@ import sys
 import time
 import subprocess
 import argparse
+import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 from typing import List, Dict, Any, Optional, Tuple
@@ -182,9 +183,16 @@ class OFATExperimentRunner:
             else:
                 huim_min_utility = None
 
-            # Run experiments for each algorithm and threshold
+            # FIM sweeps support thresholds; HUIM is parameterized by min_utility,
+            # so support_threshold is meaningless — run once per algorithm/value
+            # and stamp the result with the absolute utility threshold instead.
+            if mode == "huim":
+                threshold_values = [float(huim_min_utility)]
+            else:
+                threshold_values = self.support_thresholds
+
             for algorithm in dim_info["algorithms"]:
-                for threshold in self.support_thresholds:
+                for threshold in threshold_values:
                     results = self._run_single_experiment(
                         dataset_path=dataset_path,
                         groundtruth_path=dataset_path.replace(".dat", "_groundtruth.json"),
@@ -312,57 +320,67 @@ class OFATExperimentRunner:
         huim_min_utility: Optional[int] = None
     ) -> ExperimentResult:
         """Run experiment using SPMF."""
-        output_path = dataset_path.replace(".dat", f"_{algorithm}_{support_threshold:.2f}_output.txt")
+        with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as tmp:
+            output_path = tmp.name
 
-        # Run algorithm
-        start_time = time.time()
+        try:
+            # Run algorithm
+            start_time = time.time()
 
-        if mode == "fim":
-            success = self.spmf_runner.run_fim_algorithm(
-                algorithm=algorithm,
-                input_path=dataset_path,
-                output_path=output_path,
-                min_support=support_threshold
+            if mode == "fim":
+                spmf_result = self.spmf_runner.run_fim(
+                    dataset_path=dataset_path,
+                    min_support=support_threshold,
+                    algorithm=algorithm,
+                    output_path=output_path,
+                )
+            else:
+                # For HUIM use the pre-computed absolute utility threshold.
+                # huim_min_utility is either the config's min_utility_threshold
+                # (fixed dimensions) or the OFAT value itself (utility_threshold dim).
+                spmf_result = self.spmf_runner.run_huim(
+                    dataset_path=dataset_path,
+                    min_utility=huim_min_utility if huim_min_utility is not None else 3000,
+                    algorithm=algorithm,
+                    output_path=output_path,
+                )
+
+            wall_runtime_ms = (time.time() - start_time) * 1000
+            # Prefer SPMF's reported internal runtime when available; otherwise fall
+            # back to wall-clock. Failed runs report wall-clock so trends still show.
+            runtime_ms = spmf_result.get("runtime_ms") or wall_runtime_ms
+            success = bool(spmf_result.get("success"))
+
+            # Count patterns from the parsed SPMF result (works for both FIM and HUIM)
+            if mode == "huim":
+                num_patterns = spmf_result.get("num_huis", 0) if success else 0
+            else:
+                num_patterns = spmf_result.get("num_patterns", 0) if success else 0
+
+            # Calculate recall against planted ground-truth
+            recall, precision = self._calculate_recall_precision(
+                output_path, groundtruth_path, mode
             )
-        else:
-            # For HUIM use the pre-computed absolute utility threshold.
-            # huim_min_utility is either the config's min_utility_threshold
-            # (fixed dimensions) or the OFAT value itself (utility_threshold dim).
-            profits_path = dataset_path.replace(".dat", "_profits.txt")
-            success = self.spmf_runner.run_huim_algorithm(
+            
+            return ExperimentResult(
+                dimension=dimension,
+                value=value,
                 algorithm=algorithm,
-                input_path=dataset_path,
-                output_path=output_path,
-                profits_path=profits_path,
-                min_utility=huim_min_utility if huim_min_utility is not None else 3000
+                support_threshold=support_threshold,
+                run_index=run_idx,
+                runtime_ms=runtime_ms,
+                num_patterns=num_patterns,
+                recall=recall,
+                precision=precision,
+                dataset_path=dataset_path,
+                groundtruth_path=groundtruth_path
             )
-        
-        runtime_ms = (time.time() - start_time) * 1000
-        
-        # Count patterns
-        num_patterns = 0
-        if success and os.path.exists(output_path):
-            with open(output_path) as f:
-                num_patterns = sum(1 for _ in f)
-        
-        # Calculate recall
-        recall, precision = self._calculate_recall_precision(
-            output_path, groundtruth_path, support_threshold
-        )
-        
-        return ExperimentResult(
-            dimension=dimension,
-            value=value,
-            algorithm=algorithm,
-            support_threshold=support_threshold,
-            run_index=run_idx,
-            runtime_ms=runtime_ms,
-            num_patterns=num_patterns,
-            recall=recall,
-            precision=precision,
-            dataset_path=dataset_path,
-            groundtruth_path=groundtruth_path
-        )
+        finally:
+            if os.path.exists(output_path):
+                try:
+                    os.unlink(output_path)
+                except OSError:
+                    pass
     
     def _mock_experiment_result(
         self,
@@ -430,41 +448,47 @@ class OFATExperimentRunner:
         self,
         output_path: str,
         groundtruth_path: str,
-        min_support: float
+        mode: str
     ) -> Tuple[float, float]:
-        """Calculate recall and precision for planted patterns."""
+        """Calculate recall and precision for planted patterns.
+
+        FIM ground-truth is saved as ``{"patterns": [...]}`` and SPMF output
+        lines look like ``"1 2 3 #SUP: 100"``. HUIM ground-truth is saved as
+        ``{"huis": [...]}`` and SPMF output lines look like
+        ``"1 2 3 #UTIL: 620"``. Splitting on ``#`` keeps just the items prefix
+        for both, but the ground-truth key differs by mode.
+        """
         if not os.path.exists(output_path) or not os.path.exists(groundtruth_path):
             return 0.0, 0.0
-        
-        # Load ground truth
+
         with open(groundtruth_path) as f:
             groundtruth = json.load(f)
-        
-        # Parse mined patterns
+
+        # Parse mined patterns (works for both #SUP and #UTIL formats)
         mined_patterns = set()
         with open(output_path) as f:
             for line in f:
-                # SPMF format: "1 2 3 #SUP: 100"
                 parts = line.strip().split("#")
                 if parts:
                     items = tuple(sorted(int(x) for x in parts[0].strip().split() if x.isdigit()))
                     if items:
                         mined_patterns.add(items)
-        
-        # Check ground truth patterns
-        planted = groundtruth.get("patterns", [])
+
+        # HUIM uses "huis", FIM uses "patterns"
+        gt_key = "huis" if mode == "huim" else "patterns"
+        planted = groundtruth.get(gt_key, [])
         if not planted:
             return 0.0, 0.0
-        
+
         found = 0
         for p in planted:
             itemset = tuple(sorted(p["itemset"]))
             if itemset in mined_patterns:
                 found += 1
-        
+
         recall = found / len(planted) if planted else 0.0
         precision = found / len(mined_patterns) if mined_patterns else 0.0
-        
+
         return recall, precision
     
     def _aggregate_results(
