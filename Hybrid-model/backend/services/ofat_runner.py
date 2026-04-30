@@ -210,7 +210,7 @@ def _run(job_id: str, base_cfg: dict, job_dir: str) -> None:
                             for thr in SUPPORT_THRESHOLDS:
                                 dim_rows.append(_run_fim_variant(
                                     runner, dataset_path, variant_cfg,
-                                    dim_name, val, alg, thr,
+                                    dim_name, val, alg, thr, base_path,
                                 ))
                     else:
                         planted = _load_planted_itemsets(base_path)
@@ -424,6 +424,50 @@ def _load_planted_itemsets(base_path: Optional[str]) -> List[FrozenSet[int]]:
     return out
 
 
+def _load_fim_planted_patterns(
+    base_path: Optional[str],
+    cfg: Optional[dict] = None,
+) -> List[FrozenSet[int]]:
+    """Recover FIM planted patterns from generated artifacts or config.
+
+    OFAT variant configs may start without manual ``groundtruth`` because the
+    primary job asked the LLM to generate patterns. ``generate_dataset`` writes
+    those post-generation patterns to ``_groundtruth.json`` and metadata, so
+    recall must read the generated artifacts rather than only the pre-run cfg.
+    """
+    out: List[FrozenSet[int]] = []
+
+    if base_path:
+        gt_path = f"{base_path}_groundtruth.json"
+        if os.path.exists(gt_path):
+            try:
+                with open(gt_path) as f:
+                    doc = json.load(f)
+                for p in doc.get("patterns", []):
+                    items = p.get("itemset")
+                    if items:
+                        out.append(frozenset(int(x) for x in items))
+            except (OSError, ValueError, TypeError):
+                pass
+        if out:
+            return out
+
+        meta_path = f"{base_path}_metadata.json"
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path) as f:
+                    meta = json.load(f)
+                cfg = meta.get("config") or cfg
+            except (OSError, ValueError, TypeError):
+                pass
+
+    for p in (cfg or {}).get("groundtruth") or []:
+        items = p.get("itemset")
+        if items:
+            out.append(frozenset(int(x) for x in items))
+    return out
+
+
 # ---------------------------------------------------------------------------
 # HUIM threshold derivation
 # ---------------------------------------------------------------------------
@@ -483,6 +527,7 @@ def _run_fim_variant(
     value: Any,
     algorithm: str,
     threshold: float,
+    base_path: Optional[str] = None,
 ) -> Dict:
     """Run one FIM SPMF variant and return a result row."""
     alg_label = _alg_label(runner, algorithm, "fim")
@@ -504,7 +549,10 @@ def _run_fim_variant(
             "support_threshold": threshold,
             "runtime_ms":        round(res.get("runtime_ms") or elapsed_ms, 2),
             "num_patterns":      res.get("num_patterns", 0),
-            "recall":            _round_or_none(_compute_fim_recall(res, cfg)),
+            "recall":            _round_or_none(_compute_fim_recall(
+                res,
+                _load_fim_planted_patterns(base_path, cfg),
+            )),
             "capped":            False,
         }
     finally:
@@ -632,14 +680,13 @@ def _stream_huim_output(
 # Recall / null-row helpers
 # ---------------------------------------------------------------------------
 
-def _compute_fim_recall(res: dict, cfg: dict) -> Optional[float]:
-    """FIM recall against config-declared planted patterns. None if no GT."""
-    gt = cfg.get("groundtruth", [])
-    if not gt:
+def _compute_fim_recall(res: dict, planted: List[FrozenSet[int]]) -> Optional[float]:
+    """FIM recall against planted patterns. None if no GT."""
+    if not planted:
         return None
     mined = {frozenset(p["itemset"]) for p in res.get("patterns", [])}
-    found = sum(1 for p in gt if frozenset(p["itemset"]) in mined)
-    return found / len(gt)
+    found = sum(1 for p in planted if p in mined)
+    return found / len(planted)
 
 
 def _round_or_none(x: Optional[float]) -> Optional[float]:
