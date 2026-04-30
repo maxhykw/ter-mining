@@ -142,7 +142,15 @@ function Section({
 
 // ── Ground-truth editors ─────────────────────────────────────────────────────
 
-function ItemsetInput({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+function ItemsetInput({
+  value,
+  onChange,
+  className = 'flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300',
+}: {
+  value: number[];
+  onChange: (v: number[]) => void;
+  className?: string;
+}) {
   const [raw, setRaw] = useState(() => value.join(','));
 
   useEffect(() => {
@@ -162,7 +170,7 @@ function ItemsetInput({ value, onChange }: { value: number[]; onChange: (v: numb
           .filter((n) => !isNaN(n));
         onChange(parsed);
       }}
-      className="flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+      className={className}
     />
   );
 }
@@ -193,7 +201,7 @@ function FIMGroundTruth({
             placeholder="support"
             min={0.001}
             max={1}
-            step={0.01}
+            step="any"
             value={p.target_support}
             onChange={(e) => update(i, { target_support: Number(e.target.value) })}
             className="w-24 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
@@ -215,24 +223,70 @@ function FIMGroundTruth({
 }
 
 function HUIMGroundTruth({
-  items,
+  patterns,
+  huis,
   onChange,
 }: {
-  items: GroundTruthHUI[];
-  onChange: (items: GroundTruthHUI[]) => void;
+  patterns: GroundTruthPattern[];
+  huis: GroundTruthHUI[];
+  onChange: (patterns: GroundTruthPattern[], huis: GroundTruthHUI[]) => void;
 }) {
-  const add = () => onChange([...items, { itemset: [0], target_utility: 1000 }]);
-  const remove = (i: number) => onChange(items.filter((_, idx) => idx !== i));
-  const update = (i: number, patch: Partial<GroundTruthHUI>) =>
-    onChange(items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
+  const rows = Array.from({ length: Math.max(patterns.length, huis.length) }, (_, i) => ({
+    itemset: huis[i]?.itemset ?? patterns[i]?.itemset ?? [0],
+    target_support: patterns[i]?.target_support ?? 0.05,
+    target_utility: huis[i]?.target_utility ?? 1000,
+  }));
+
+  const add = () =>
+    onChange(
+      [...patterns, { itemset: [0], target_support: 0.05 }],
+      [...huis, { itemset: [0], target_utility: 1000 }]
+    );
+  const remove = (i: number) =>
+    onChange(
+      patterns.filter((_, idx) => idx !== i),
+      huis.filter((_, idx) => idx !== i)
+    );
+  const update = (
+    i: number,
+    patch: Partial<GroundTruthPattern & GroundTruthHUI>
+  ) => {
+    const nextPatterns = rows.map((row, idx) => ({
+      itemset: idx === i && patch.itemset ? patch.itemset : row.itemset,
+      target_support: idx === i && patch.target_support !== undefined
+        ? patch.target_support
+        : row.target_support,
+    }));
+    const nextHuis = rows.map((row, idx) => ({
+      itemset: idx === i && patch.itemset ? patch.itemset : row.itemset,
+      target_utility: idx === i && patch.target_utility !== undefined
+        ? patch.target_utility
+        : row.target_utility,
+    }));
+    onChange(nextPatterns, nextHuis);
+  };
 
   return (
     <div className="col-span-2 space-y-2">
-      {items.map((p, i) => (
-        <div key={i} className="flex gap-2 items-center">
+      {rows.map((p, i) => (
+        <div
+          key={i}
+          className="grid max-w-full grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)_minmax(0,6.5rem)_1.5rem] sm:items-center"
+        >
           <ItemsetInput
             value={p.itemset}
             onChange={(v) => update(i, { itemset: v })}
+            className="w-full min-w-0 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          />
+          <input
+            type="number"
+            placeholder="support"
+            min={0.001}
+            max={1}
+            step="any"
+            value={p.target_support}
+            onChange={(e) => update(i, { target_support: Number(e.target.value) })}
+            className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
           />
           <input
             type="number"
@@ -240,9 +294,13 @@ function HUIMGroundTruth({
             min={1}
             value={p.target_utility}
             onChange={(e) => update(i, { target_utility: Number(e.target.value) })}
-            className="w-28 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+            className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
           />
-          <button type="button" onClick={() => remove(i)} className="text-red-400 hover:text-red-600">
+          <button
+            type="button"
+            onClick={() => remove(i)}
+            className="justify-self-start text-red-400 hover:text-red-600 sm:justify-self-center"
+          >
             <Trash2 size={14} />
           </button>
         </div>
@@ -254,47 +312,6 @@ function HUIMGroundTruth({
       >
         <Plus size={13} /> Add HUI
       </button>
-    </div>
-  );
-}
-
-function ThresholdPresets({
-  value,
-  onChange,
-  presets,
-  label,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  presets: Array<{ label: string; value: number; hint: string }>;
-  label: string;
-}) {
-  return (
-    <div className="col-span-2 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-slate-500">{label}</span>
-        <span className="text-[11px] text-slate-400">Quick picks</span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {presets.map((preset) => {
-          const active = preset.value === value;
-          return (
-            <button
-              key={preset.label}
-              type="button"
-              title={preset.hint}
-              onClick={() => onChange(preset.value)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                active
-                  ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700'
-              }`}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -755,9 +772,21 @@ export default function GeneratorForm({ onJobCreated }: Props) {
               onChange={(v) => setHuim('decouple_ratio', v)}
             />
           </Field>
+        </Section>
+      )}
+
+      {isHuim && form.huim && (
+        <Section title="Ground-truth HUIs (optional)" collapsible>
           <HUIMGroundTruth
-            items={form.huim.ground_truth_huis}
-            onChange={(items) => setHuim('ground_truth_huis', items)}
+            patterns={form.groundtruth}
+            huis={form.huim.ground_truth_huis}
+            onChange={(patterns, huis) =>
+              setForm((f) => ({
+                ...f,
+                groundtruth: patterns,
+                huim: f.huim ? { ...f.huim, ground_truth_huis: huis } : null,
+              }))
+            }
           />
         </Section>
       )}
